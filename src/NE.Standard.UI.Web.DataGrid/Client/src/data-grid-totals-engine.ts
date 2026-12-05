@@ -10,6 +10,7 @@ import { GridAttributes, GridClasses } from "./data-grid-names.ts";
 const AggregateAttribute = GridAttributes.aggregate;
 const ColumnAttribute = GridAttributes.column;
 const RawValueAttribute = GridAttributes.raw;
+const TotalsStructureSelector = `${RootSelector}, .${GridClasses.footer}, .${GridClasses.total}, [${RawValueAttribute}]`;
 
 export type Aggregate = "sum" | "average" | "count" | "min" | "max";
 
@@ -47,7 +48,16 @@ export class DataGridTotalsEngine {
 
         // Rows come and go, a filter hides one (its class), an edit changes a cell's value (its raw attribute), a virtualized host
         // patches or re-projects its items (its version attribute), a window brings its answer (the host's attribute), a column is hidden or shown (the root's).
-        this.observer = context.observeComponents(context.root, RootSelector, { childList: true, attributeFilter: ["class", RawValueAttribute, context.names.itemsVersion, context.names.windowAggregates, context.names.tableHidden] }, grids => this.queue(grids));
+        this.observer = context.observeComponents(
+            context.root,
+            RootSelector,
+            {
+                childList: true,
+                attributeFilter: ["class", RawValueAttribute, context.names.itemsVersion, context.names.windowAggregates, context.names.tableHidden],
+                relevant: mutation => isRelevantTotalsMutation(mutation, context.names)
+            },
+            grids => this.queue(grids)
+        );
 
         // A language switch wrote the grid's packs again: a total is a number or a date in them too, whatever it was read from.
         this.stopStrings = context.strings.onChange(() => this.syncAll(context.root.querySelectorAll<HTMLElement>(RootSelector), true));
@@ -278,4 +288,27 @@ function extremeOf(values: readonly number[], sign: 1 | -1): number {
     }
 
     return extreme;
+}
+
+/** Skips class churn on non-row descendants and childList churn inside cells, buttons or detail panels that neither touch rows nor totals. */
+function isRelevantTotalsMutation(mutation: MutationRecord, names: DomNames): boolean {
+    if (mutation.type === "attributes")
+        return mutation.attributeName !== "class" || (mutation.target instanceof Element && mutation.target.classList.contains(names.tableRowClass));
+
+    if (mutation.type !== "childList")
+        return true;
+
+    if (mutation.target instanceof Element && (mutation.target.hasAttribute(names.itemsHost) || mutation.target.classList.contains(GridClasses.footer) || mutation.target.classList.contains(names.tableScrollClass) || mutation.target.classList.contains(GridClasses.root)))
+        return true;
+
+    return touchesTotalsStructure(mutation.addedNodes) || touchesTotalsStructure(mutation.removedNodes);
+}
+
+function touchesTotalsStructure(nodes: NodeList): boolean {
+    for (const node of nodes) {
+        if (node instanceof Element && (node.matches(TotalsStructureSelector) || node.querySelector(TotalsStructureSelector) !== null))
+            return true;
+    }
+
+    return false;
 }

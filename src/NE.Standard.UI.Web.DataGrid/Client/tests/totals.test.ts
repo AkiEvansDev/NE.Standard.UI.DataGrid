@@ -29,7 +29,7 @@ test("a least or greatest over more values than a call can take as arguments sti
 });
 
 /** A grid over a virtualized host holding `items`, a sum of their seats in its footer, and how often its totals read the items. */
-function virtualizedGrid(items: readonly { readonly Seats: number }[]): { grid: FakeElement; total: FakeElement; reads: () => number; mutate: () => void; switchLanguage: () => void; held: { version: number }; observedAttributes: readonly string[] } {
+function virtualizedGrid(items: readonly { readonly Seats: number }[]): { grid: FakeElement; host: FakeElement; total: FakeElement; reads: () => number; mutate: () => void; switchLanguage: () => void; held: { version: number }; observedAttributes: readonly string[]; relevant: ((mutation: MutationRecord) => boolean) | undefined } {
     const total = FakeElement.of(GridClasses.total, { [GridAttributes.aggregate]: "sum", [GridAttributes.column]: "Seats" });
     const host = FakeElement.of("", { "data-ui-items-host": "", "data-ui-host-mode": "virtualized" });
     const grid = FakeElement.of("ui-data-grid").append(FakeElement.of("ui-table__scroll").append(host, FakeElement.of(GridClasses.footer).append(total)));
@@ -38,6 +38,7 @@ function virtualizedGrid(items: readonly { readonly Seats: number }[]): { grid: 
     let reads = 0;
     let observed: ((grids: Iterable<FakeElement>) => void) | null = null;
     let observedAttributes: readonly string[] = [];
+    let relevant: ((mutation: MutationRecord) => boolean) | undefined;
     let switched: (() => void) | null = null;
 
     fakeDocument.body.replaceChildren(root);
@@ -62,8 +63,9 @@ function virtualizedGrid(items: readonly { readonly Seats: number }[]): { grid: 
             itemsVersion: () => held.version,
             readPath: (item: Record<string, unknown>, path: string) => item[path]
         },
-        observeComponents: (_root: FakeElement, _selector: string, init: { attributeFilter?: readonly string[] }, handler: (grids: Iterable<FakeElement>) => void) => {
+        observeComponents: (_root: FakeElement, _selector: string, init: { attributeFilter?: readonly string[]; relevant?: (mutation: MutationRecord) => boolean }, handler: (grids: Iterable<FakeElement>) => void) => {
             observedAttributes = init.attributeFilter ?? [];
+            relevant = init.relevant;
             observed = handler;
             return null;
         },
@@ -78,7 +80,7 @@ function virtualizedGrid(items: readonly { readonly Seats: number }[]): { grid: 
 
     new DataGridTotalsEngine(real<PluginEngineContext>(context), real<CellFormatting>(formatting));
 
-    return { grid, total, reads: () => reads, mutate: () => observed?.([grid]), switchLanguage: () => switched?.(), held, observedAttributes };
+    return { grid, host, total, reads: () => reads, mutate: () => observed?.([grid]), switchLanguage: () => switched?.(), held, observedAttributes, relevant };
 }
 
 test("a virtualized grid's totals read its items again only when they moved, a column was hidden or the language switched; never for a scroll", () => {
@@ -107,4 +109,23 @@ test("a virtualized grid's totals read its items again only when they moved, a c
     switchLanguage();
 
     assert.equal(reads(), 4);
+});
+
+test("totals observer ignores class churn on non-row descendants and inner cell childList churn while keeping row filters and raw edits", () => {
+    const { host, relevant } = virtualizedGrid([{ Seats: 3 }]);
+
+    assert.ok(relevant !== undefined);
+
+    const row = FakeElement.of("ui-table__row");
+    const button = FakeElement.of("ui-button");
+    const cell = FakeElement.of("cell");
+    const ripple = FakeElement.of("ui-ripple");
+    const rawSpan = FakeElement.of("", { [GridAttributes.raw]: "42" });
+
+    assert.equal(relevant({ type: "attributes", attributeName: "class", target: real(button), addedNodes: [] as unknown as NodeList, removedNodes: [] as unknown as NodeList } as MutationRecord), false);
+    assert.equal(relevant({ type: "attributes", attributeName: "class", target: real(row), addedNodes: [] as unknown as NodeList, removedNodes: [] as unknown as NodeList } as MutationRecord), true);
+    assert.equal(relevant({ type: "attributes", attributeName: GridAttributes.raw, target: real(cell), addedNodes: [] as unknown as NodeList, removedNodes: [] as unknown as NodeList } as MutationRecord), true);
+    assert.equal(relevant({ type: "childList", attributeName: null, target: real(button), addedNodes: [real(ripple)] as unknown as NodeList, removedNodes: [] as unknown as NodeList } as MutationRecord), false);
+    assert.equal(relevant({ type: "childList", attributeName: null, target: real(host), addedNodes: [real(row)] as unknown as NodeList, removedNodes: [] as unknown as NodeList } as MutationRecord), true);
+    assert.equal(relevant({ type: "childList", attributeName: null, target: real(cell), addedNodes: [real(rawSpan)] as unknown as NodeList, removedNodes: [] as unknown as NodeList } as MutationRecord), true);
 });
