@@ -47,6 +47,9 @@ public sealed partial class DataGridStrings : IUIStringsSource
     /// <summary>The detail column's name, in the chooser and on its chevron's tooltip.</summary>
     public const string Details = UIDataGridWords.Details;
 
+    /// <summary>The touch cancel button inside an open cell editor, where no hardware Escape key is present.</summary>
+    public const string CancelEdit = "ui.grid.cancel-edit";
+
     /// <inheritdoc/>
     public IReadOnlyDictionary<string, string> English { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
     {
@@ -61,6 +64,7 @@ public sealed partial class DataGridStrings : IUIStringsSource
         [Filters] = "Filters",
         [ClearFilters] = "Clear filters",
         [Columns] = "Columns",
-        [Details] = "Details"
+        [Details] = "Details",
+        [CancelEdit] = "Cancel"
     }.ToFrozenDictionary(StringComparer.Ordinal);
 }

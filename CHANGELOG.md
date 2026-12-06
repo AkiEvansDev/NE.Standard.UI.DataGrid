@@ -2,6 +2,6 @@
 
 Each section below becomes the GitHub release body for that tag (`v<version>` in `NE.Standard.UI.DataGrid`) and is removed from this file after the release is cut.
 
-## 2.15.3
+## 2.16.0
 
-- Filters non-row class churn and inner cell/control `childList` mutations out of `DataGridTotalsEngine` observer callbacks so footer totals recompute only on row-relevant DOM changes, and builds on the framework's 2.15.3 release.
+- Opens the Filters and Columns panels as bottom sheets on phones (`< 640 px`), adds touch inline cell editing (double-tap or second tap on a focused cell) with an inline Cancel (`×`) button (`ui.grid.cancel-edit`), and builds on the framework's 2.16.0 release.

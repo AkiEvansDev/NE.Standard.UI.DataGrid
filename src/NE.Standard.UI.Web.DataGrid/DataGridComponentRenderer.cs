@@ -216,7 +216,7 @@ public class DataGridComponentRenderer : TableComponentRenderer
     /// A band flyout in the foundation's markup, since a grid cannot compose a core component around its own parts.
     /// </summary>
     private static void RenderBandFlyout(WebRenderContext context, IHtmlElementBuilder band, string icon, string wordKey, bool counted, string panelClassName, Action<IHtmlElementBuilder> renderPanel)
-        => FlyoutRenderer.RenderFlyout(band, UIPopupPlacement.BottomEnd, anchor =>
+        => FlyoutRenderer.RenderFlyout(band, UIPopupPlacement.BottomEnd, sheetOnPhone: true, anchor =>
         {
             _ = anchor.Element("button", button =>
             {

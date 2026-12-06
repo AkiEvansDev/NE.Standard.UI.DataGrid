@@ -6,9 +6,25 @@ import { CellEditAnswers, DataGridEditEngine } from "../src/data-grid-edit-engin
 import { ClientNames, GridEvents } from "../src/data-grid-names.ts";
 import { FakeElement, FakeEvent, FakeInput, FakeKeyboardEvent, fakeDocument, fakeWindow, fakeWindowGlobals, installFakeDom, real } from "./fake-dom.ts";
 
-installFakeDom({ ...fakeWindowGlobals, CSS: { escape: (text: string): string => text } });
+class TouchPointerEvent extends FakeEvent {
+    public readonly pointerType: string;
+    public readonly button: number;
+    public readonly clientX: number;
+    public readonly clientY: number;
+
+    public constructor(type: string, pointerType = "touch", x = 0, y = 0, button = 0) {
+        super(type);
+        this.pointerType = pointerType;
+        this.clientX = x;
+        this.clientY = y;
+        this.button = button;
+    }
+}
+
+installFakeDom({ ...fakeWindowGlobals, PointerEvent: TouchPointerEvent, CSS: { escape: (text: string): string => text } });
 
 const names = {
+    buttonClass: "ui-button",
     componentId: "data-ui-id",
     key: "data-ui-key",
     rowFocus: "data-ui-row-focus",
@@ -127,6 +143,8 @@ function createGrid(draw: (variant: string) => FakeElement, answers = new CellEd
             }
         },
         names,
+        icons: { apply: (element: FakeElement, glyph: unknown) => element.attributes.set("data-glyph", String(glyph)) },
+        strings: { write: (element: FakeElement, attribute: string | null, key: string) => element.attributes.set(attribute ?? "data-words", key) },
         validation: { refuses: (field: FakeElement) => field instanceof FakeInput && refused(field.value) },
         // The core's reading: Safari's Enter that ends a composition carries the key code alone.
         shortcuts: { isComposing: (event: { isComposing: boolean; keyCode?: number }) => event.isComposing || event.keyCode === 229 },
@@ -858,4 +876,32 @@ test("disposing the edit engine removes open editor elements and clears the edit
     assert.ok(!isOpen(cell));
     assert.equal(editor.parent, null);
     assert.equal(released, 1);
+});
+
+test("touch double-tap or tapping an already focused cell opens an inline editor with a cancel button that reverts without sending", () => {
+    const { grid, cell, heard } = createGrid(() => new FakeElement().append(numberField()));
+
+    fakeWindow.dispatch(cell, new TouchPointerEvent("pointerdown", "touch", 20, 20));
+    fakeWindow.dispatch(cell, new TouchPointerEvent("pointerup", "touch", 48, 20));
+    assert.ok(!isOpen(cell));
+
+    grid.focus();
+    cell.attributes.set(names.cellFocus, "");
+    fakeWindow.dispatch(cell, new TouchPointerEvent("pointerdown", "touch", 20, 20));
+    fakeWindow.dispatch(cell, new TouchPointerEvent("pointerup", "touch", 22, 22));
+
+    assert.ok(isOpen(cell));
+    const field = fakeDocument.activeElement as FakeInput;
+    const editor = field.parent?.parent as FakeElement;
+    const cancel = editor.querySelector(`.${ClientNames.editorCancelClass}`);
+
+    assert.notEqual(cancel, null);
+    assert.equal(cancel!.attributes.get("aria-label"), "ui.grid.cancel-edit");
+
+    field.value = "98";
+    fakeWindow.dispatch(cancel!, new FakeEvent("click"));
+
+    assert.ok(!isOpen(cell));
+    assert.equal(heard.sent, 0);
+    assert.equal(heard.edits, 0);
 });

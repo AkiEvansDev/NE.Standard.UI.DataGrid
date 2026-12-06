@@ -22,7 +22,8 @@ public sealed partial class DataGridStrings
             [Filters] = "Фильтры",
             [ClearFilters] = "Сбросить фильтры",
             [Columns] = "Столбцы",
-            [Details] = "Подробности"
+            [Details] = "Подробности",
+            [CancelEdit] = "Отменить"
         }.ToFrozenDictionary(StringComparer.Ordinal),
         ["zh-Hans"] = new Dictionary<string, string>(StringComparer.Ordinal)
         {
@@ -37,7 +38,8 @@ public sealed partial class DataGridStrings
             [Filters] = "筛选器",
             [ClearFilters] = "清除筛选",
             [Columns] = "列",
-            [Details] = "详情"
+            [Details] = "详情",
+            [CancelEdit] = "取消"
         }.ToFrozenDictionary(StringComparer.Ordinal)
     }.ToFrozenDictionary(StringComparer.Ordinal);
 }

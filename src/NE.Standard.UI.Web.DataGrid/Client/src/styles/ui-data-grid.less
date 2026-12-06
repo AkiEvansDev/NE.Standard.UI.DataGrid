@@ -243,6 +243,11 @@
         flex-wrap: wrap;
     }
 
+    [data-ui-sheet] .ui-data-grid__filter-panel {
+        min-width: 0;
+        padding-block-start: @ui-space-1;
+    }
+
     .ui-data-grid__filter-title {
         flex: 0 0 100%;
         font-size: var(--ui-text-caption-font-size);
@@ -353,6 +358,38 @@
     .ui-data-grid__editor > .ui-checkbox {
         flex: 0 0 auto;
         margin-inline: 0;
+    }
+
+    // Touch-opened editors carry a compact trailing cross so a finger can revert an edit with no hardware Escape key.
+    .ui-data-grid__editor-cancel {
+        position: relative;
+        flex: 0 0 auto;
+        width: @ui-control-height-sm;
+        height: @ui-control-height-sm;
+        min-width: @ui-control-height-sm;
+        min-height: @ui-control-height-sm;
+        margin-inline-start: calc(var(--ui-field-inset, calc(@ui-space-2 + var(--ui-border-width, 1px))) + @ui-space-1);
+        margin-inline-end: calc(-1 * @ui-space-1);
+        padding: 0;
+        background: none;
+        color: @ui-text-muted;
+
+        > .ui-icon {
+            font-size: @ui-glyph-sm;
+        }
+
+        &:active {
+            background-color: var(--ui-wash-active);
+            color: @ui-text-ink;
+        }
+    }
+
+    @media @{ui-coarse-pointer} {
+        .ui-data-grid__editor-cancel::after {
+            content: "";
+            position: absolute;
+            inset: -0.375rem;
+        }
     }
 
     // Digits of one width, as the cell's, so the number does not shift when the editor opens.

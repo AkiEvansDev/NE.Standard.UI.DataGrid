@@ -50,6 +50,7 @@ export const ClientNames = {
     searchFocus: "data-ui-grid-search-focus",
     hasCount: "data-ui-grid-has-count",
     editorClass: "ui-data-grid__editor",
+    editorCancelClass: "ui-data-grid__editor-cancel",
     editingCellClass: "ui-data-grid__cell--editing",
     detailClass: "ui-data-grid__detail",
     verdictClass: "ui-data-grid__verdict",
@@ -67,7 +68,13 @@ export const GridEvents = {
 /** The words the client writes itself, by their `DataGridStrings` keys. */
 export const GridWords = {
     yes: "ui.grid.yes",
-    no: "ui.grid.no"
+    no: "ui.grid.no",
+    cancelEdit: "ui.grid.cancel-edit"
+} as const;
+
+/** The core's own glyph the touch cancel button wears (`UIGlyphs.Close`). */
+export const CoreGlyphs = {
+    close: "ne-close"
 } as const;
 
 /** The template variant a row's detail renders through, and the key of the detail column (`DataGridComponent.DetailTemplateKey`). */

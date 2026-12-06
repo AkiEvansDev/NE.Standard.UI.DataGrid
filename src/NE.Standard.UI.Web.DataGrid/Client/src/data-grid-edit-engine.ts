@@ -4,9 +4,9 @@
 // bound — is never sent, and the editor stays open over it until it is put right or Escape takes it back. A committed editor stays
 // over its cell, showing the new value and taking nothing, until the commit is answered: the cell under it still holds the old one.
 
-import type { CellKey, ComponentStates, DomNames, FieldValidation, Focus, ItemRows, PluginEngineContext, ShortcutWords, ValueReading } from "ne-standard-ui";
+import type { CellKey, ClientStrings, ComponentStates, DomNames, FieldValidation, Focus, Icons, ItemRows, PluginEngineContext, ShortcutWords, ValueReading } from "ne-standard-ui";
 import { componentIdOf, gridOf, isOwnRow, outsideHostOrAddsGrid, RootSelector, rowSelector } from "./data-grid-dom.ts";
-import { ClientNames, GridAttributes, GridClasses, GridEvents } from "./data-grid-names.ts";
+import { ClientNames, CoreGlyphs, GridAttributes, GridClasses, GridEvents, GridWords } from "./data-grid-names.ts";
 
 const EditableCellSelector = `.${GridClasses.editableCell}`;
 const EditorTemplateAttribute = GridAttributes.editor;
@@ -16,12 +16,17 @@ const ColumnAttribute = GridAttributes.column;
 const ReadOnlyAttribute = GridAttributes.readOnly;
 // What takes the focus of a press itself, a field's script-focusable part included.
 const PressFocusSelector = "input, textarea, select, button, [tabindex]";
+// Interactive controls inside a display cell keep their own tap rather than opening the cell's editor.
+const InnerCellControlSelector = "a, button, input, select, textarea";
+const TouchTapSlack = 8;
+const DoubleTapWindowMs = 340;
 
 /** What an open editor remembers: the field's value as it stood, to put back on Escape, and whether a change already went out. */
 type OpenEditor = {
     readonly editor: HTMLElement;
     readonly cell: HTMLElement;
     readonly field: HTMLElement | null;
+    readonly touch?: boolean;
     original: unknown;
     changed: boolean;
     drafted?: boolean;
@@ -34,6 +39,19 @@ type EditorPlace = {
     readonly original: unknown;
     readonly draft: unknown;
     readonly changed: boolean;
+    readonly touch?: boolean;
+};
+
+type TouchPress = {
+    readonly cell: HTMLElement;
+    readonly wasFocused: boolean;
+    readonly x: number;
+    readonly y: number;
+};
+
+type TouchTap = {
+    readonly cell: HTMLElement;
+    readonly time: number;
 };
 
 /** The `cell-edit` events a command was taken for, each answered once its command is: what a committed editor waits for. */
@@ -64,13 +82,18 @@ export class DataGridEditEngine {
     private readonly states: ComponentStates;
     private readonly names: DomNames;
     private readonly focus: Focus;
+    private readonly icons: Icons | undefined;
+    private readonly strings: ClientStrings | undefined;
     private readonly validation: FieldValidation;
     private readonly shortcuts: ShortcutWords;
     private readonly ownDescendants: PluginEngineContext["ownDescendants"];
     private readonly rowSelector: string;
     private readonly answers: CellEditAnswers;
     private readonly handleWindowChange = (domEvent: Event): void => this.holdWindowChange(domEvent);
+    private readonly handleTouchStart = (domEvent: Event): void => this.recordTouchStart(domEvent);
     private readonly cleanups: (() => void)[] = [];
+    private touchPress: TouchPress | null = null;
+    private lastTouchTap: TouchTap | null = null;
     // One editor per grid, in a map that can be walked, since a state change above the grids is checked against every open editor.
     private readonly open = new Map<HTMLElement, OpenEditor>();
     // Committed editors waiting for their answer, by the cell each stands over.
@@ -91,6 +114,8 @@ export class DataGridEditEngine {
         this.states = context.states;
         this.names = context.names;
         this.focus = context.focus;
+        this.icons = context.icons;
+        this.strings = context.strings;
         this.validation = context.validation;
         this.shortcuts = context.shortcuts;
         this.ownDescendants = context.ownDescendants;
@@ -144,9 +169,13 @@ export class DataGridEditEngine {
 
         // On the window, ahead of the value binding: it listens on the root and starts before any package, so there it has already sent.
         window.addEventListener("change", this.handleWindowChange, true);
+        // Ahead of the document's row cursor, so a tap reads whether the cell was already the cursor's before this press landed.
+        window.addEventListener("pointerdown", this.handleTouchStart, true);
 
         const onKeyDown = (domEvent: Event): void => this.handleKeyDown(domEvent);
         const onCellKey = (domEvent: Event): void => this.handleCellKey(domEvent);
+        const onPointerUp = (domEvent: Event): void => this.handleTouchEnd(domEvent);
+        const onPointerCancel = (domEvent: Event): void => this.handleTouchCancel(domEvent);
 
         // An editor whose row was redrawn reopens on the new row's cell with the draft put back, rather than losing the edit; a row
         // drawn while editing is off gives its double click back too. A grid that left the page takes its open editor with it.
@@ -213,6 +242,8 @@ export class DataGridEditEngine {
         };
 
         root.addEventListener("dblclick", onDoubleClick, true);
+        root.addEventListener("pointerup", onPointerUp, true);
+        root.addEventListener("pointercancel", onPointerCancel, true);
         root.addEventListener("input", onInput, true);
         root.addEventListener("change", onChange, true);
         root.addEventListener("keydown", onKeyDown, true);
@@ -224,6 +255,8 @@ export class DataGridEditEngine {
             () => rowObserver?.disconnect(),
             () => stateObserver?.disconnect(),
             () => root.removeEventListener("dblclick", onDoubleClick, true),
+            () => root.removeEventListener("pointerup", onPointerUp, true),
+            () => root.removeEventListener("pointercancel", onPointerCancel, true),
             () => root.removeEventListener("input", onInput, true),
             () => root.removeEventListener("change", onChange, true),
             () => root.removeEventListener("keydown", onKeyDown, true),
@@ -235,6 +268,9 @@ export class DataGridEditEngine {
 
     public dispose(): void {
         window.removeEventListener("change", this.handleWindowChange, true);
+        window.removeEventListener("pointerdown", this.handleTouchStart, true);
+        this.touchPress = null;
+        this.lastTouchTap = null;
 
         for (const cleanup of this.cleanups)
             cleanup();
@@ -401,12 +437,12 @@ export class DataGridEditEngine {
         return state !== undefined && state.editor.contains(field) && this.validation.refuses(field);
     }
 
-    private openEditor(cell: HTMLElement): void {
+    private openEditor(cell: HTMLElement, touch = false): void {
         const grid = gridOf(cell);
         const row = cell.closest<HTMLElement>(this.rowSelector);
 
         // A grid whose editing is off keeps its cells as they are, whatever its columns say.
-        if (grid === null || row === null || grid.hasAttribute(ReadOnlyAttribute))
+        if (grid === null || row === null || grid.hasAttribute(ReadOnlyAttribute) || !this.canEdit(grid))
             return;
 
         // The one open commits first.
@@ -435,7 +471,7 @@ export class DataGridEditEngine {
         // Where a composed field keeps its value, when the first bound element in its markup holds something else (a search's typed text).
         const field = editor.querySelector<HTMLElement>(`[${this.names.valueHolder}][${this.names.bindValue}]`) ?? editor.querySelector<HTMLElement>(`[${this.names.bindValue}]`);
 
-        const state: OpenEditor = { editor, cell, field, original: this.fieldValue(field), changed: false };
+        const state: OpenEditor = { editor, cell, field, touch, original: this.fieldValue(field), changed: false };
 
         this.open.set(grid, state);
 
@@ -462,6 +498,9 @@ export class DataGridEditEngine {
         // insertion's record, a microtask queued ahead of this one — or the list opens on its first option.
         const trigger = editor.querySelector<HTMLElement>(this.names.listTriggerSelector);
 
+        if (touch && trigger === null && !(focusable instanceof HTMLInputElement && (focusable.type === "checkbox" || focusable.type === "radio")))
+            editor.appendChild(this.createCancelButton(grid, state));
+
         if (trigger !== null) {
             queueMicrotask(() => {
                 if (this.open.get(grid) === state && trigger.getAttribute("aria-expanded") !== "true")
@@ -476,6 +515,77 @@ export class DataGridEditEngine {
                 if (this.open.get(grid) === state && !state.changed && !state.drafted)
                     state.original = this.fieldValue(field);
             }, 0);
+        }
+    }
+
+    /** A touch-opened text/number/date editor has no hardware Escape key: an inline cross reverts the edit without blurring first. */
+    private createCancelButton(grid: HTMLElement, state: OpenEditor): HTMLButtonElement {
+        const button = document.createElement("button");
+        const icon = document.createElement("span");
+
+        button.type = "button";
+        button.className = `${this.names.buttonClass} ${ClientNames.editorCancelClass}`.trim();
+        button.tabIndex = -1;
+        icon.setAttribute("aria-hidden", "true");
+        this.icons?.apply(icon, CoreGlyphs.close);
+        this.strings?.write(button, "aria-label", GridWords.cancelEdit);
+        button.appendChild(icon);
+        button.addEventListener("pointerdown", domEvent => domEvent.preventDefault());
+        button.addEventListener("mousedown", domEvent => domEvent.preventDefault());
+        button.addEventListener("click", domEvent => {
+            domEvent.preventDefault();
+            domEvent.stopPropagation();
+            this.closeEditor(grid, state, false);
+        });
+
+        return button;
+    }
+
+    private recordTouchStart(domEvent: Event): void {
+        if (typeof PointerEvent !== "function" || !(domEvent instanceof PointerEvent) || domEvent.pointerType !== "touch" || domEvent.button !== 0 || !(domEvent.target instanceof Element))
+            return;
+
+        const cell = domEvent.target.closest<HTMLElement>(EditableCellSelector);
+        const grid = cell === null ? null : gridOf(cell);
+
+        if (cell === null || grid === null || domEvent.target.closest(InnerCellControlSelector) !== null) {
+            this.touchPress = null;
+            return;
+        }
+
+        const wasFocused = grid.contains(document.activeElement) && cell.hasAttribute(this.names.cellFocus);
+
+        this.touchPress = { cell, wasFocused, x: domEvent.clientX, y: domEvent.clientY };
+    }
+
+    private handleTouchEnd(domEvent: Event): void {
+        if (typeof PointerEvent !== "function" || !(domEvent instanceof PointerEvent) || domEvent.pointerType !== "touch" || this.touchPress === null)
+            return;
+
+        const press = this.touchPress;
+
+        this.touchPress = null;
+
+        if (Math.hypot(domEvent.clientX - press.x, domEvent.clientY - press.y) > TouchTapSlack) {
+            this.lastTouchTap = null;
+            return;
+        }
+
+        const now = performance.now();
+        const doubleTapped = this.lastTouchTap !== null && this.lastTouchTap.cell === press.cell && now - this.lastTouchTap.time <= DoubleTapWindowMs;
+
+        this.lastTouchTap = { cell: press.cell, time: now };
+
+        if (press.wasFocused || doubleTapped) {
+            this.lastTouchTap = null;
+            this.openEditor(press.cell, true);
+        }
+    }
+
+    private handleTouchCancel(domEvent: Event): void {
+        if (typeof PointerEvent === "function" && domEvent instanceof PointerEvent && domEvent.pointerType === "touch") {
+            this.touchPress = null;
+            this.lastTouchTap = null;
         }
     }
 
@@ -647,7 +757,8 @@ export class DataGridEditEngine {
             column: state.cell.getAttribute(ColumnAttribute) ?? "",
             original: state.original,
             draft: this.fieldValue(state.field),
-            changed: state.changed
+            changed: state.changed,
+            touch: state.touch
         };
 
         // Dropped, not closed: a commit or restore on gone elements reaches nobody. Released, or the held field keeps the old row.
@@ -662,7 +773,7 @@ export class DataGridEditEngine {
         if (cell === null)
             return;
 
-        this.openEditor(cell);
+        this.openEditor(cell, place.touch === true);
 
         const reopened = this.open.get(grid);
 
