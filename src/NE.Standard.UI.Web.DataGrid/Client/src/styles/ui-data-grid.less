@@ -263,7 +263,7 @@
 
 // A column chooser is a menu popup: its flyout uses a list popup's 4 px padding rather than a form flyout's 12 px, and the menu spans the placement host.
 .ui-flyout__content.ui-data-grid__columns-panel {
-    .ui-popup-scroll(@ui-space-1);
+    .ui-popup-list-scroll(@ui-space-1);
     min-width: 11rem;
 
     > [data-ui-id] {
@@ -547,5 +547,13 @@
     // The severities' inks are gone: a verdict's edge is the system's mark colour, its words the tooltip's.
     .ui-data-grid .ui-data-grid__cell--editable > .ui-data-grid__verdict:is(@{ui-validation-marked}) {
         border-color: Mark;
+    }
+}
+
+// The column chooser popup's scroll shades follow its scroll timeline rather than wall-clock duration.
+@media (prefers-reduced-motion: reduce) {
+    .ui-flyout__content.ui-data-grid__columns-panel::before,
+    .ui-flyout__content.ui-data-grid__columns-panel::after {
+        animation-duration: auto !important;
     }
 }
