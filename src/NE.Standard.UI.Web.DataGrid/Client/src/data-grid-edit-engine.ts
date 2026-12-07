@@ -616,8 +616,9 @@ export class DataGridEditEngine {
         editor.removeAttribute(this.names.cellFocus);
         editor.removeAttribute(this.names.noRowOpen);
         // Its keys are its own: no row cursor or detail of the grid acts on them, and its Escape takes the edit back — no dialog, flyout
-        // or drawer the grid stands in closes on it first.
+        // or drawer the grid stands in closes on it first; nor does pressing inside the open editor drag its row.
         editor.setAttribute(this.names.ownsKeys, "");
+        editor.setAttribute(this.names.noRowDrag, "");
         editor.appendChild(content);
 
         const kind = cell.querySelector(`[${KindAttribute}]`)?.getAttribute(KindAttribute);

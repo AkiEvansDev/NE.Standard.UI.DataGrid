@@ -411,10 +411,13 @@ public class DataGridComponentRenderer : TableComponentRenderer
             attributes[WebAttributes.NoRowOpen] = string.Empty;
         }
 
-        // The chevron answers the click itself, so it never stands for the row the keyboard presses (`soleControlOf`); the detail
-        // engine opens it from the keyboard by Enter and Space on the chevron cell.
+        // The chevron answers the click itself, so it never stands for the row the keyboard presses (`soleControlOf`) or lifts a drag;
+        // the detail engine opens it from the keyboard by Enter and Space on the chevron cell.
         if (columns[index] is UIDataGridColumn { DetailToggle: true })
+        {
             attributes[WebAttributes.NoRowOpen] = string.Empty;
+            attributes[WebAttributes.NoRowDrag] = string.Empty;
+        }
 
         return attributes;
     }

@@ -34,6 +34,7 @@ const names = {
     itemsHost: "data-ui-items-host",
     valueHolder: "data-ui-value-holder",
     bindValue: "data-ui-bind-value",
+    noRowDrag: "data-ui-no-row-drag",
     noRowOpen: "data-ui-no-row-open",
     ownsKeys: "data-ui-owns-keys",
     popupSelector: "[role='listbox'], [role='menu'], [role='dialog']",
@@ -896,6 +897,7 @@ test("touch double-tap or tapping an already focused cell opens an inline editor
     const cancel = editor.querySelector(`.${ClientNames.editorCancelClass}`);
 
     assert.notEqual(cancel, null);
+    assert.equal(editor.attributes.get(names.noRowDrag), "");
     assert.equal(cancel!.attributes.get("aria-label"), "ui.grid.cancel-edit");
 
     field.value = "98";
