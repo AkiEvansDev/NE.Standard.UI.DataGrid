@@ -71,3 +71,42 @@ test("a viewer's change to the chosen keys raises selection-change once; a serve
     state.sync();
     assert.equal(state.events, 1);
 });
+
+test("a grid mounted after engine construction adopts via childList and fires selection-change on the viewer's first click", () => {
+    const root = new FakeElement();
+    let observedOptions: { childList?: boolean } | null = null;
+    let observe: ((grids: Iterable<FakeElement>) => void) | null = null;
+
+    fakeDocument.body.replaceChildren(root);
+
+    new DataGridSelectionEngine(real<PluginEngineContext>({
+        root,
+        names,
+        propertyPatchEngine: { addValueChangeHandler: () => undefined },
+        observeComponents: (_root: FakeElement, _selector: string, options: { childList?: boolean }, callback: (grids: Iterable<FakeElement>) => void) => {
+            observedOptions = options;
+            observe = callback;
+            return null;
+        }
+    }));
+
+    assert.equal((observedOptions as { childList?: boolean } | null)?.childList, true);
+
+    const lateHost = FakeElement.of("", { [names.itemsHost]: "", [names.selectedKeys]: "[]" });
+    const lateGrid = FakeElement.of("ui-data-grid").append(FakeElement.of(names.tableScrollClass).append(lateHost));
+    let events = 0;
+
+    lateGrid.addEventListener(GridEvents.selectionChange, () => {
+        events++;
+    });
+    root.append(lateGrid);
+
+    // Mounted from template: childList adoption records initial `[]` without firing an event.
+    observe!([lateGrid]);
+    assert.equal(events, 0);
+
+    // Viewer's very first row click fires selection-change immediately.
+    lateHost.setAttribute(names.selectedKeys, "[\"row-1\"]");
+    observe!([lateGrid]);
+    assert.equal(events, 1);
+});

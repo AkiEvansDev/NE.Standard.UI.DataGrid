@@ -30,7 +30,7 @@ test("a two-line cell's ghost field stands on the cell's first line, lifted by i
     const field = declarations(".ui-data-grid__cell--editing[data-ui-grid-two-line] + .ui-data-grid__editor > .ui-input--ghost") ?? "";
 
     assert.match(field, /align-self: flex-start;/);
-    assert.match(field, /margin-block-start: calc\(0\.5rem \+ \(1lh - 1\.75rem\) \/ 2\);/);
+    assert.match(field, /margin-block-start: calc\(0\.5rem \+ \(1lh - 1\.5rem\) \/ 2\);/);
 });
 
 test("an editor centres its field in the cell's height, padded only at the sides, so a one-line row keeps its height", () => {
@@ -47,9 +47,9 @@ test("a closed cell's ground and its verdict's edge take the box the editor's gh
         const box = declarations(selector) ?? "";
 
         assert.match(box, /inset-inline: calc\(0\.75rem - 0\.5rem - var\(--ui-border-width, 1px\)\);/, selector);
-        assert.match(box, /top: var\(--ui-data-grid-field-top, calc\(50% - 1\.75rem \/ 2\)\);/, selector);
+        assert.match(box, /top: var\(--ui-data-grid-field-top, calc\(50% - 1\.5rem \/ 2\)\);/, selector);
         assert.match(box, /bottom: var\(--ui-data-grid-field-top, auto\);/, selector);
-        assert.match(box, /height: var\(--ui-data-grid-field-height, 1\.75rem\);/, selector);
+        assert.match(box, /height: var\(--ui-data-grid-field-height, 1\.5rem\);/, selector);
         assert.match(box, /border-radius: var\(--ui-radius-input\);/, selector);
     }
 });
@@ -57,7 +57,7 @@ test("a closed cell's ground and its verdict's edge take the box the editor's gh
 test("a two-line cell's box holds both lines, set in as a one-line cell's, and its description keeps its place", () => {
     const twoLine = declarations(".ui-data-grid__cell--editable[data-ui-grid-two-line]") ?? "";
 
-    assert.match(twoLine, /--ui-data-grid-field-top: calc\(0\.5rem \+ \(1lh - 1\.75rem\) \/ 2\);/);
+    assert.match(twoLine, /--ui-data-grid-field-top: calc\(0\.5rem \+ \(1lh - 1\.5rem\) \/ 2\);/);
     assert.match(twoLine, /--ui-data-grid-field-height: auto;/);
     assert.doesNotMatch(css, /\.ui-text__description \{[^}]*margin-top/);
 });

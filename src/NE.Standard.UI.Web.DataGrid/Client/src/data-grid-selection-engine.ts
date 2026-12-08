@@ -24,7 +24,7 @@ export class DataGridSelectionEngine {
         this.stopValueChanges = context.propertyPatchEngine.addValueChangeHandler(change => this.notePushed(context.root, change));
 
         this.syncAll(context.root.querySelectorAll<HTMLElement>(RootSelector));
-        this.observer = context.observeComponents(context.root, RootSelector, { attributeFilter: [context.names.selectedKey, context.names.selectedKeys] }, grids => this.syncAll(grids));
+        this.observer = context.observeComponents(context.root, RootSelector, { childList: true, attributeFilter: [context.names.selectedKey, context.names.selectedKeys] }, grids => this.syncAll(grids));
     }
 
     public dispose(): void {
