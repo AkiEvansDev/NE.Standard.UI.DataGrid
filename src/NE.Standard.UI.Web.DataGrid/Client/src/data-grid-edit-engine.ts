@@ -611,6 +611,7 @@ export class DataGridEditEngine {
         editor.classList.add(ClientNames.editorClass);
         editor.removeAttribute(EditorTemplateAttribute);
         editor.removeAttribute(ClientNames.twoLine);
+        editor.removeAttribute(ClientNames.verdict);
         // The cell's id is the one the grid names as its cursor, and the cursor stays on the cell.
         editor.removeAttribute("id");
         editor.removeAttribute(this.names.cellFocus);

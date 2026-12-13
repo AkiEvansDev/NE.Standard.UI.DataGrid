@@ -42,16 +42,14 @@ test("an editor centres its field in the cell's height, padded only at the sides
     assert.match(declarations(".ui-data-grid > .ui-table__scroll > [data-ui-items-host] > .ui-table__row > .ui-data-grid__editor") ?? "", /padding-block: 0;/);
 });
 
-test("a closed cell's ground and its verdict's edge take the box the editor's ghost field will: its inset, height and radius", () => {
-    for (const selector of [".ui-data-grid__cell--editable::before", ".ui-data-grid .ui-data-grid__cell--editable > .ui-data-grid__verdict"]) {
-        const box = declarations(selector) ?? "";
+test("a closed cell's verdict edge takes the box the editor's ghost field will: its inset, height and radius", () => {
+    const box = declarations(".ui-data-grid .ui-data-grid__cell--editable > .ui-data-grid__verdict") ?? "";
 
-        assert.match(box, /inset-inline: calc\(0\.75rem - 0\.5rem - var\(--ui-border-width, 1px\)\);/, selector);
-        assert.match(box, /top: var\(--ui-data-grid-field-top, calc\(50% - 1\.5rem \/ 2\)\);/, selector);
-        assert.match(box, /bottom: var\(--ui-data-grid-field-top, auto\);/, selector);
-        assert.match(box, /height: var\(--ui-data-grid-field-height, 1\.5rem\);/, selector);
-        assert.match(box, /border-radius: var\(--ui-radius-input\);/, selector);
-    }
+    assert.match(box, /inset-inline: calc\(0\.75rem - 0\.5rem - var\(--ui-border-width, 1px\)\);/);
+    assert.match(box, /top: var\(--ui-data-grid-field-top, calc\(50% - 1\.5rem \/ 2\)\);/);
+    assert.match(box, /bottom: var\(--ui-data-grid-field-top, auto\);/);
+    assert.match(box, /height: var\(--ui-data-grid-field-height, 1\.5rem\);/);
+    assert.match(box, /border-radius: var\(--ui-radius-input\);/);
 });
 
 test("a two-line cell's box holds both lines, set in as a one-line cell's, and its description keeps its place", () => {
@@ -62,10 +60,22 @@ test("a two-line cell's box holds both lines, set in as a one-line cell's, and i
     assert.doesNotMatch(css, /\.ui-text__description \{[^}]*margin-top/);
 });
 
-test("the ground shows under the pointer alone, only while the grid edits; the keyboard's frame takes it off every cell, its own too", () => {
+test("the hover wash hugs the cell's value across one or two lines under the pointer alone, only while the grid edits, with zero layout shift", () => {
+    const wash = declarations(".ui-data-grid__cell--editable::before") ?? "";
+    const emptySlot = declarations(".ui-data-grid__cell--editable > .ui-data-grid-cell:empty") ?? "";
+
+    assert.doesNotMatch(wash, /NE Glyphs/);
+    assert.match(wash, /position: absolute;/);
+    assert.match(wash, /z-index: -1;/);
+    assert.match(wash, /background: var\(--ui-wash-hover\);/);
+    assert.match(wash, /border-radius: var\(--ui-radius-input\);/);
+    assert.match(wash, /pointer-events: none;/);
+    assert.match(wash, /opacity: 0;/);
+    assert.match(emptySlot, /min-width:.*1\.5rem\)+;/);
+    assert.match(emptySlot, /min-height:.*1lh\)+;/);
+    assert.match(css, /@supports \(top: anchor\(top\)\) \{[\s\S]*anchor-scope: --ui-data-grid-value;[\s\S]*anchor-name: --ui-data-grid-value;[\s\S]*\.ui-data-grid__cell--editable:not\(\[data-ui-grid-verdict\]\)::before \{[\s\S]*position-anchor: --ui-data-grid-value;[\s\S]*top: min\(calc\(anchor\(center\) - 1\.5rem \/ 2\), calc\(anchor\(top\) - 0\.125rem\)\);[\s\S]*bottom: min\(calc\(anchor\(center\) - 1\.5rem \/ 2\), calc\(anchor\(bottom\) - 0\.125rem\)\);[\s\S]*left: calc\(anchor\(left\) - 0\.5rem - var\(--ui-border-width, 1px\)\);[\s\S]*right: calc\(anchor\(right\) - 0\.5rem - var\(--ui-border-width, 1px\)\);/);
     assert.match(css, /\.ui-data-grid:not\(\[data-ui-grid-readonly\], \.ui-disabled, \.ui-loading\):not\(:focus:not\(\[data-ui-pointer-focus\]\)\) \.ui-data-grid__cell--editable:hover::before \{\s*opacity: 1;/);
     assert.doesNotMatch(css, /\.ui-data-grid__cell--editable\[data-ui-cell-focus\]::before/);
-    assert.doesNotMatch(css, /:not\(:has\(> \[data-ui-cell-focus\]\)\) > \.ui-data-grid__cell--editable::before/);
     assert.doesNotMatch(declarations(".ui-data-grid__cell--editable") ?? "", /cursor/);
 });
 
@@ -114,4 +124,11 @@ test("an expand-on-click grid offers a pointer cursor only while neither the gri
     const expandClick = declarations(".ui-data-grid:not(.ui-disabled, .ui-loading)[data-ui-grid-expand-click] > .ui-table__scroll > [data-ui-items-host] > .ui-table__row:where(:not(.ui-disabled, .ui-loading, [data-ui-row-idle])) > .ui-table__cell:not([data-ui-no-row-open])") ?? "";
 
     assert.match(expandClick, /cursor: pointer;/);
+});
+
+test("idle sort marks stay hidden at rest until hovered or focused, while sorted columns step up to full ink and the search band reveals a soft hover contour", () => {
+    assert.match(css, /(?:^|\n)\.ui-data-grid__sort-idle \{\s*opacity: 0;/);
+    assert.match(declarations(".ui-table__header-cell[data-ui-grid-sorted]") ?? "", /color: var\(--ui-faint-base, var\(--ui-color-on-surface\)\);/);
+    assert.match(css, /\.ui-table__header-cell\[data-ui-grid-sort\]:hover:not\(\[data-ui-inner-pointer~='hover'\]\) > \.ui-data-grid__sort-idle \{\s*opacity: 0\.7;/);
+    assert.match(css, /\.ui-data-grid:not\(\.ui-disabled\) \.ui-data-grid__band:hover:not\(\[data-ui-grid-search-focus\]\) \{\s*border-color: var\(--ui-color-mark\);/);
 });

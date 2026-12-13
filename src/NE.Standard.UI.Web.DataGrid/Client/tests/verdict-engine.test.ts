@@ -68,6 +68,7 @@ test("a value its editor's rules fail wears the verdict in a box of the cell's, 
     const box = verdictOf(rows[0].children[0]);
 
     assert.ok(box !== undefined);
+    assert.ok(rows[0].children[0].hasAttribute(ClientNames.verdict));
     assert.ok(box.children[0].hasAttribute(names.validationMessage));
     assert.deepEqual(marks.get(box), { severity: "error", words: { text: "At least one." } });
 });
@@ -76,6 +77,7 @@ test("a value that passes draws nothing, and a column whose editor has no rules 
     const { rows, marks } = createGrid([{ Servers: 4 }]);
 
     assert.equal(verdictOf(rows[0].children[0]), undefined);
+    assert.ok(!rows[0].children[0].hasAttribute(ClientNames.verdict));
     assert.equal(verdictOf(rows[0].children[1]), undefined);
     assert.equal(marks.size, 0);
 });
@@ -90,6 +92,7 @@ test("a row shown again with its value put right takes the mark off", () => {
     redraw(rows);
 
     assert.deepEqual(marks.get(box), { severity: null, words: null });
+    assert.ok(!rows[0].children[0].hasAttribute(ClientNames.verdict));
 });
 
 test("the renderer's rules are read by column, and a malformed entry or text reads as none", () => {

@@ -44,3 +44,12 @@ test("the totals row sticks over the table's edge shades and the sticky header, 
     assert.ok(footer > header, `the footer (${footer}) under the header (${header})`);
     assert.ok(focused > footer, `a focused pinned cell (${focused}) under the footer (${footer})`);
 });
+
+test("an expanded row's after drop line renders below its detail band instead of between the row's cells and its own detail", () => {
+    const expandedAfter = ".ui-data-grid > .ui-table__scroll > [data-ui-items-host] > .ui-table__row[data-ui-grid-expanded][data-ui-row-drop=\"after\"]";
+
+    assert.match(grid, new RegExp(`${expandedAfter.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&")} > \\.ui-table__cell \\{[^}]*box-shadow: none;`));
+    assert.match(grid, new RegExp(`${expandedAfter.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&")} > \\.ui-row__grip::after \\{[^}]*display: none;`));
+    assert.match(grid, new RegExp(`${expandedAfter.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&")} > \\.ui-data-grid__detail \\{[^}]*box-shadow: inset 0 -2px 0 color-mix\\(in srgb, var\\(--ui-color-on-surface\\) 22%, var\\(--ui-color-mark\\)\\);`));
+    assert.match(grid, /@media \(forced-colors: active\)[\s\S]*\[data-ui-grid-expanded\]\[data-ui-row-drop="after"\] > \.ui-data-grid__detail::after \{[^}]*background: Highlight;/);
+});

@@ -56,8 +56,12 @@
     }
 
     .ui-data-grid__sort-idle {
-        opacity: @ui-offer-opacity;
+        opacity: 0;
         transition: opacity @ui-motion-fast @ui-motion-ease;
+    }
+
+    .ui-table__header-cell[data-ui-grid-sorted] {
+        color: @ui-text-ink;
     }
 
     .ui-table__header-cell[data-ui-grid-sorted] > .ui-data-grid__sort-mark {
@@ -140,6 +144,12 @@
 
     &[data-ui-grid-search-focus] {
         .ui-field-edge-active();
+    }
+
+    @media @{ui-can-hover} {
+        .ui-data-grid:not(.ui-disabled) &:hover:not([data-ui-grid-search-focus]) {
+            border-color: var(--ui-color-mark);
+        }
     }
 }
 
@@ -271,10 +281,10 @@
     }
 }
 
-// The footer of totals: the header's tracks, on its ground so both ends of the rows share a tint, as an implicit row of the scroll
+// The footer of totals: the header's tracks, on the table's own ground under a 1px top rule, as an implicit row of the scroll
 // box's grid so the host keeps the stretching one.
 .ui-data-grid__footer {
-    --ui-row-wash: @ui-table-ground;
+    --ui-row-wash: transparent;
 
     display: grid;
     grid-template-columns: subgrid;
@@ -283,7 +293,7 @@
     align-items: center;
     min-height: 2.25rem;
     background: var(--ui-row-wash);
-    border-top: var(--ui-border-width, 1px) solid var(--ui-color-border);
+    border-top: var(--ui-border-width, 1px) solid @ui-table-edge-rule;
     font-weight: var(--ui-text-title-font-weight);
     font-variant-numeric: tabular-nums;
 }
@@ -429,7 +439,14 @@
         position: relative;
     }
 
-    // Under the cell's words, in a stacking context of the cell's own, so the row's stripe and wash stay under it.
+    // An empty typed cell keeps a compact one-line slot at the column's aligned edge so its hover wash still has a value box to hug.
+    .ui-data-grid__cell--editable > .ui-data-grid-cell:empty {
+        .ui-responsive-property(min-width, --ui-min-width, @ui-button-height-sm);
+        .ui-responsive-property(min-height, --ui-min-height, 1lh);
+    }
+
+    // Under the cell's words, in a stacking context of the cell's own, so the row's stripe and wash stay under it. Anchor-capable
+    // engines hug the value's own bounds (spanning both lines on a two-line cell) rather than washing the whole column track.
     .ui-data-grid__cell--editable::before {
         content: "";
         .ui-data-grid-field-box();
@@ -439,9 +456,27 @@
         transition: opacity @ui-motion-fast @ui-motion-ease;
     }
 
-    // An editable cell answers the pointer with the field's ground, only while the grid edits. While the keyboard's frame shows (the
-    // grid's own focus, not the pointer's) no cell wears it, the framed one neither: the frame alone is the cursor, and a ground beside
-    // or inside it reads as a second one. No text cursor: rows are read far more than edited.
+    @supports (top: anchor(top)) {
+        .ui-data-grid__cell--editable {
+            anchor-scope: --ui-data-grid-value;
+        }
+
+        .ui-data-grid__cell--editable > :first-child:not(.ui-data-grid__verdict) {
+            anchor-name: --ui-data-grid-value;
+        }
+
+        // Hugs the value itself — both lines on a two-line cell, the compact badge or figure on a single-line one — without shifting a
+        // resting pixel; a cell already wearing a validation verdict frame fills that frame instead so two boxes never nest.
+        .ui-data-grid__cell--editable:not([data-ui-grid-verdict])::before {
+            position-anchor: --ui-data-grid-value;
+            top: min(calc(anchor(center) - @ui-button-height-sm / 2), calc(anchor(top) - 0.125rem));
+            bottom: min(calc(anchor(center) - @ui-button-height-sm / 2), calc(anchor(bottom) - 0.125rem));
+            left: calc(anchor(left) - @ui-space-2 - var(--ui-border-width, 1px));
+            right: calc(anchor(right) - @ui-space-2 - var(--ui-border-width, 1px));
+            height: auto;
+        }
+    }
+
     @media @{ui-can-hover} {
         .ui-data-grid:not([data-ui-grid-readonly], .ui-disabled, .ui-loading):not(@{ui-row-cursor-focus}) .ui-data-grid__cell--editable:hover::before {
             opacity: 1;
@@ -481,6 +516,19 @@
         @starting-style {
             opacity: 0;
         }
+    }
+
+    // With the row's detail open, `"after"` lands below the detail band rather than between the row's cells and its own detail.
+    .ui-data-grid > .ui-table__scroll > [data-ui-items-host] > .ui-table__row[data-ui-grid-expanded][data-ui-row-drop="after"] > .ui-table__cell {
+        box-shadow: none;
+    }
+
+    .ui-data-grid > .ui-table__scroll > [data-ui-items-host] > .ui-table__row[data-ui-grid-expanded][data-ui-row-drop="after"] > .ui-row__grip::after {
+        display: none;
+    }
+
+    .ui-data-grid > .ui-table__scroll > [data-ui-items-host] > .ui-table__row[data-ui-grid-expanded][data-ui-row-drop="after"] > .ui-data-grid__detail {
+        box-shadow: inset 0 -2px 0 @ui-drop-mark;
     }
 
 .ui-data-grid__cell--detail {
@@ -548,6 +596,24 @@
     .ui-data-grid .ui-data-grid__cell--editable > .ui-data-grid__verdict:is(@{ui-validation-marked}) {
         border-color: Mark;
     }
+
+    .ui-data-grid > .ui-table__scroll > [data-ui-items-host] > .ui-table__row[data-ui-grid-expanded][data-ui-row-drop="after"] > .ui-table__cell::before {
+        display: none;
+    }
+
+    .ui-data-grid > .ui-table__scroll > [data-ui-items-host] > .ui-table__row[data-ui-grid-expanded][data-ui-row-drop="after"] > .ui-data-grid__detail {
+        position: relative;
+    }
+
+        .ui-data-grid > .ui-table__scroll > [data-ui-items-host] > .ui-table__row[data-ui-grid-expanded][data-ui-row-drop="after"] > .ui-data-grid__detail::after {
+            content: "";
+            position: absolute;
+            inset: auto 0 0;
+            height: 2px;
+            forced-color-adjust: none;
+            background: Highlight;
+            pointer-events: none;
+        }
 }
 
 // The column chooser popup's scroll shades follow its scroll timeline rather than wall-clock duration.

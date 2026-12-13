@@ -409,6 +409,9 @@ public class DataGridComponentRenderer : TableComponentRenderer
         {
             attributes[EditorTemplateAttribute] = editable.EditTemplateKey;
             attributes[WebAttributes.NoRowOpen] = string.Empty;
+
+            if (editable.Kind == UIDataGridColumnKind.Boolean)
+                attributes[DataGridCellRenderer.KindAttribute] = DataGridCellRenderer.KindName(UIDataGridColumnKind.Boolean);
         }
 
         // The chevron answers the click itself, so it never stands for the row the keyboard presses (`soleControlOf`) or lifts a drag;

@@ -45,6 +45,8 @@ export const ClientNames = {
     sorted: "data-ui-grid-sorted",
     /** On an editable cell whose text shows a description, the field's box holding both lines. */
     twoLine: "data-ui-grid-two-line",
+    /** On an editable cell wearing a validation verdict box, so its hover wash fills the verdict box without :has(). */
+    verdict: "data-ui-grid-verdict",
     sortPlace: "data-ui-grid-sort-place",
     expanded: "data-ui-grid-expanded",
     searchFocus: "data-ui-grid-search-focus",

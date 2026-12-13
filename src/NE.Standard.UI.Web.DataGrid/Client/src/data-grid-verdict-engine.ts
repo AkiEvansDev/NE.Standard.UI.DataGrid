@@ -125,6 +125,9 @@ export class DataGridVerdictEngine {
         }
 
         this.validation.mark(box, verdict?.severity ?? null, verdict?.words ?? null);
+
+        if (cell.hasAttribute(ClientNames.verdict) !== (verdict !== null))
+            cell.toggleAttribute(ClientNames.verdict, verdict !== null);
     }
 
     private rulesOf(grid: HTMLElement): ReadonlyMap<string, CellRules> {
