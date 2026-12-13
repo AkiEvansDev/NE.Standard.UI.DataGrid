@@ -500,13 +500,35 @@
         border-color: var(--ui-validation-color, var(--ui-color-danger-ink));
     }
 
-// A row's detail: a band under its cells across every track, drawn only while the row stands open.
+// A row's detail: a band under its cells across every track on the table's own quiet ground (fencing out the row's stripe, hover and
+// selected washes), drawn only while the row stands open.
 .ui-data-grid__detail {
     display: none;
     grid-column: 1 / -1;
     padding: @ui-space-3 @ui-space-3 @ui-space-4;
     border-top: var(--ui-border-width, 1px) solid var(--ui-color-border);
+    background-color: var(--ui-ground, var(--ui-color-background));
+    color: var(--ui-faint-base, var(--ui-color-on-background));
+    font-weight: var(--ui-text-body-font-weight);
+    --ui-row-wash: transparent;
+    --ui-row-cursor-wash: transparent;
 }
+
+    // Clamped to the visible scroll viewport so wide subgrid tracks neither clip trailing detail content nor scroll it out of view.
+    .ui-data-grid__detail > * {
+        box-sizing: border-box;
+        .ui-responsive-property(max-width, --ui-max-width, ~"min(100%, calc(var(--ui-data-grid-detail-width, 100% + 2 * @{ui-space-3}) - 2 * @{ui-space-3}))");
+    }
+
+    .ui-data-grid:is(.ui-scroll-x--auto, .ui-scroll-x--always) > .ui-table__scroll > [data-ui-items-host] > .ui-table__row[data-ui-grid-expanded] > .ui-data-grid__detail > * {
+        position: sticky;
+        left: @ui-space-3;
+    }
+
+    // Since the detail's opaque ground covers the parent row's bottom inset separator, it draws that 1px rule on its own bottom edge.
+    .ui-data-grid:not(.ui-table--no-separators) > .ui-table__scroll > [data-ui-items-host] > .ui-table__row:not(:last-child) > .ui-data-grid__detail {
+        box-shadow: inset 0 -1px 0 @ui-table-row-rule;
+    }
 
     // Fades in, opacity alone, so the rows under it move once rather than with it; the close is instant, the element being gone.
     .ui-table__row[data-ui-grid-expanded] > .ui-data-grid__detail {

@@ -2,12 +2,13 @@
 // when the grid says so, by a click or Enter on the row. The template is drawn when opened and removed when closed, so only shown details
 // exist. An open detail is a cell spanning its row, a line of its own in the core's cell cursor.
 
-import type { ComponentStates, DomNames, DomRegistry, ItemRows, OwnDescendants, PluginEngineContext } from "ne-standard-ui";
+import type { ComponentStates, DomNames, DomRegistry, ItemRows, ObserveSize, OwnDescendants, PluginEngineContext } from "ne-standard-ui";
 import { componentIdOf, gridOf, isOwnRow, nameByRow, RootSelector, rowSelector } from "./data-grid-dom.ts";
 import { ClientNames, DetailColumnKey, GridAttributes, GridClasses } from "./data-grid-names.ts";
 
 const ToggleSelector = `.${GridClasses.detailCell}`;
 const DetailClass = ClientNames.detailClass;
+const DetailWidthVariable = ClientNames.detailWidthVariable;
 const ExpandedAttribute = ClientNames.expanded;
 const ExpandOnClickAttribute = GridAttributes.expandOnClick;
 const MultipleAttribute = GridAttributes.multipleDetails;
@@ -26,10 +27,12 @@ export class DataGridDetailEngine {
     private readonly states: ComponentStates;
     private readonly names: DomNames;
     private readonly ownDescendants: OwnDescendants;
+    private readonly observeSize: ObserveSize | undefined;
     private readonly dom: DomRegistry;
     private readonly rowSelector: string;
     private readonly observer: MutationObserver | null;
     private readonly cleanups: (() => void)[] = [];
+    private readonly sizeWatches = new Map<HTMLElement, () => void>();
     // Set while an Enter is being handled: the core raises the row's `open` for Enter and for a double click alike; Enter toggles
     // the detail, and a double click, whose own two clicks toggled it already, puts it back.
     private enterDown = false;
@@ -43,6 +46,7 @@ export class DataGridDetailEngine {
         this.states = context.states;
         this.names = context.names;
         this.ownDescendants = context.ownDescendants;
+        this.observeSize = typeof context.observeSize === "function" ? context.observeSize : undefined;
         this.dom = context.dom;
         this.rowSelector = rowSelector(context.names);
 
@@ -126,6 +130,11 @@ export class DataGridDetailEngine {
     public dispose(): void {
         this.observer?.disconnect();
 
+        for (const stop of this.sizeWatches.values())
+            stop();
+
+        this.sizeWatches.clear();
+
         for (const cleanup of this.cleanups)
             cleanup();
 
@@ -156,6 +165,7 @@ export class DataGridDetailEngine {
     private toggleDetail(grid: HTMLElement, row: HTMLElement): void {
         if (row.hasAttribute(ExpandedAttribute)) {
             this.closeDetail(row);
+            this.syncDetailWidths(grid);
             return;
         }
 
@@ -167,8 +177,10 @@ export class DataGridDetailEngine {
         const componentId = componentIdOf(grid, this.names);
         const content = componentId === null ? null : this.rows.renderVariant(row, componentId, DetailColumnKey);
 
-        if (content === null)
+        if (content === null) {
+            this.syncDetailWidths(grid);
             return;
+        }
 
         const detail = document.createElement("div");
 
@@ -184,6 +196,7 @@ export class DataGridDetailEngine {
         row.appendChild(detail);
         row.setAttribute(ExpandedAttribute, "");
         markExpanded(row, true);
+        this.syncDetailWidths(grid);
     }
 
     /** Takes a row's detail in; the keyboard's cursor standing on it goes back to the row's cells, in the column it stood in. */
@@ -216,6 +229,53 @@ export class DataGridDetailEngine {
             markExpanded(row, true);
             this.dom.invalidate(row);
         }
+
+        this.syncDetailWidths(grid);
+    }
+
+    /** Clamps open detail content to the visible inner width of `.ui-table__scroll` / host and watches size only while open. */
+    private syncDetailWidths(grid: HTMLElement): void {
+        const details = this.ownDescendants(grid, `.${DetailClass}`, RootSelector);
+
+        if (details.length === 0) {
+            this.unwatchSize(grid);
+            return;
+        }
+
+        const host = details[0].parentElement?.parentElement ?? null;
+        const scroll = host?.parentElement ?? null;
+        const width = visibleDetailWidth(scroll, host);
+
+        for (const detail of details) {
+            if (!(detail instanceof HTMLElement))
+                continue;
+
+            const value = width > 0 ? `${width}px` : "";
+
+            if (value.length === 0)
+                detail.style.removeProperty(DetailWidthVariable);
+            else if (detail.style.getPropertyValue(DetailWidthVariable) !== value)
+                detail.style.setProperty(DetailWidthVariable, value);
+        }
+
+        if (!this.sizeWatches.has(grid) && this.observeSize !== undefined && scroll !== null) {
+            const stopScroll = this.observeSize(scroll, () => this.syncDetailWidths(grid));
+            const stopHost = host !== null ? this.observeSize(host, () => this.syncDetailWidths(grid)) : null;
+
+            this.sizeWatches.set(grid, () => {
+                stopScroll();
+                stopHost?.();
+            });
+        }
+    }
+
+    private unwatchSize(grid: HTMLElement): void {
+        const stop = this.sizeWatches.get(grid);
+
+        if (stop !== undefined) {
+            stop();
+            this.sizeWatches.delete(grid);
+        }
     }
 
     /** Whether the click lands in a cell that keeps it: the checkbox's, or an editable one while the grid edits. */
@@ -237,4 +297,14 @@ export class DataGridDetailEngine {
 /** The chevron says whether the detail it opens is out, for a reader who cannot see it turn. */
 function markExpanded(row: HTMLElement, expanded: boolean): void {
     row.querySelector(`:scope > ${ChevronSelector}`)?.setAttribute("aria-expanded", expanded ? "true" : "false");
+}
+
+function visibleDetailWidth(scroll: HTMLElement | null, host: HTMLElement | null): number {
+    const scrollWidth = scroll?.clientWidth ?? 0;
+    const hostWidth = host?.clientWidth ?? 0;
+
+    if (scrollWidth > 0 && hostWidth > 0)
+        return Math.min(scrollWidth, hostWidth);
+
+    return scrollWidth > 0 ? scrollWidth : hostWidth;
 }

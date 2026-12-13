@@ -258,7 +258,7 @@ One row stands open at a time unless `MultipleDetails`. From the keyboard, Enter
 as a click on the chevron does; an open detail is a cell spanning its row, which Down from the row reaches and Up from the row under
 it, Enter or F2 going into it; with `ExpandOnClick`, Enter on the keyboard's row opens and closes it as a click does too; a double click, which opens the row, leaves the details as they stood before its first click; a row of a table
 inside a detail is that table's, and opens nothing of the grid's. A cell that answers the click itself — the checkbox, an
-editable one while the grid edits — never opens the row. The detail is a child of the row, so it stripes, hides and scrolls with it; it is drawn when the row opens, against the
+editable one while the grid edits — never opens the row. The detail is a child of the row, so it hides and scrolls vertically with it while standing on the table's own quiet ground (fencing out the row's stripe, hover and selected washes) and clamping its content to the visible scroll viewport (sticking at the start edge during horizontal scroll); it is drawn when the row opens, against the
 row's own item, whether the server painted the row or the browser built it. A press on a button, a field or the text inside an
 open detail is the detail's, not the row's. It fades in as it opens. The detail column's chevron is named *Details* (`ui.grid.details`)
 and the row's header cell for a reader, as the row's box is, and says whether its detail is out.

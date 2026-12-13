@@ -293,3 +293,60 @@ test("an inert grid ignores clicks, chevron presses and Enter detail toggles", (
     click(first, 1);
     assert.notEqual(detailOf(first), null);
 });
+
+test("an open detail records the narrower visible viewport width of scroll and host and unwatches size once closed", () => {
+    const callbacks = new Map<FakeElement, () => void>();
+    let unwatched = 0;
+    const first = FakeElement.of(names.tableRowClass).append(FakeElement.of("cell", { role: "gridcell" }));
+    const host = FakeElement.of("", { [names.itemsHost]: "" }).append(first);
+    const scroll = FakeElement.of(names.tableScrollClass).append(host);
+    const grid = FakeElement.of("ui-data-grid", { [names.componentId]: "7", [GridAttributes.expandOnClick]: "" }).append(scroll);
+    const root = new FakeElement().append(grid);
+
+    scroll.rect = { left: 0, top: 0, width: 1180, height: 420 };
+    host.rect = { left: 0, top: 0, width: 1840, height: 900 };
+    fakeDocument.body.replaceChildren(root);
+    fakeWindow.listeners.clear();
+    fakeWindow.timers.length = 0;
+
+    let nextId = 0;
+    const engine = new DataGridDetailEngine(real<PluginEngineContext>({
+        root,
+        dom: { ensureId: (element: FakeElement, prefix: string) => (element.id ||= `${prefix}${++nextId}`), invalidate: () => undefined },
+        rows: {
+            renderVariant: () => new FakeElement(),
+            isKeyTarget: () => true,
+            cellsOf: (row: FakeElement) => row.children.filter(child => child.getAttribute("role") === "gridcell"),
+            moveCursor: () => undefined
+        },
+        names,
+        states: { isInert: () => false },
+        ownDescendants: (owner: FakeElement, selector: string, boundarySelector: string) => [...owner.querySelectorAll(selector)].filter(element => element.closest(boundarySelector) === owner),
+        observeComponents: () => null,
+        observeSize: (element: FakeElement, callback: () => void) => {
+            callbacks.set(element, callback);
+            return () => {
+                unwatched++;
+                callbacks.delete(element);
+            };
+        }
+    }));
+
+    click(first, 1);
+
+    const shown = detailOf(first);
+    assert.notEqual(shown, null);
+    assert.equal(shown?.style[ClientNames.detailWidthVariable], "1180px");
+    assert.equal(callbacks.size, 2);
+
+    host.rect = { left: 0, top: 0, width: 1164, height: 900 };
+    callbacks.get(host)?.();
+    assert.equal(shown?.style[ClientNames.detailWidthVariable], "1164px");
+
+    click(first, 1);
+    assert.equal(detailOf(first), null);
+    assert.equal(callbacks.size, 0);
+    assert.equal(unwatched, 2);
+
+    engine.dispose();
+});

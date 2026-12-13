@@ -53,3 +53,11 @@ test("an expanded row's after drop line renders below its detail band instead of
     assert.match(grid, new RegExp(`${expandedAfter.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&")} > \\.ui-data-grid__detail \\{[^}]*box-shadow: inset 0 -2px 0 color-mix\\(in srgb, var\\(--ui-color-on-surface\\) 22%, var\\(--ui-color-mark\\)\\);`));
     assert.match(grid, /@media \(forced-colors: active\)[\s\S]*\[data-ui-grid-expanded\]\[data-ui-row-drop="after"\] > \.ui-data-grid__detail::after \{[^}]*background: Highlight;/);
 });
+
+test("an open detail band fences out row washes on the table's own ground, clamps to the visible scroll box, and isolates parent row hover", () => {
+    assert.match(grid, /\.ui-data-grid__detail \{[^}]*background-color: var\(--ui-ground, var\(--ui-color-background\)\);[^}]*--ui-row-wash: transparent;[^}]*--ui-row-cursor-wash: transparent;/);
+    assert.match(grid, /\.ui-data-grid__detail > \* \{[^}]*var\(--ui-data-grid-detail-width,/);
+    assert.match(grid, /\.ui-data-grid:is\(\.ui-scroll-x--auto, \.ui-scroll-x--always\) > \.ui-table__scroll > \[data-ui-items-host\] > \.ui-table__row\[data-ui-grid-expanded\] > \.ui-data-grid__detail > \* \{[^}]*position: sticky;\s*left: 0\.75rem;/);
+    assert.match(core, /\.ui-table--row-hover > \.ui-table__scroll > \[data-ui-items-host\] > \.ui-table__row:where\(:not\(\.ui-disabled, \.ui-loading, \[data-ui-row-idle\]\)\):where\(:not\(\[data-ui-inner-pointer~=["']hover["']\]\)\):hover/);
+    assert.match(core, /\.ui-table:is\(\.ui-scroll-x--auto, \.ui-scroll-x--always\) > \.ui-table__scroll > \.ui-table__header \{[^}]*--ui-table-outer-wash/);
+});

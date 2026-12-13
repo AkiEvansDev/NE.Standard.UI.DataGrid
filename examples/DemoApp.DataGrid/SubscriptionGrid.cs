@@ -97,42 +97,59 @@ internal static class SubscriptionGrid
         => totals ? UIDataGridAggregate.Sum : UIDataGridAggregate.None;
 
     /// <summary>What a row holds under itself: the same row, bound relatively, in a shape a cell has no room for.</summary>
-    private static StackPanelComponent CreateDetail(bool prices)
+    private static WrapPanelComponent CreateDetail(bool prices)
     {
-        StackPanelComponent detail = new StackPanelComponent()
-            .SetOrientation(UIOrientation.Horizontal)
-            .SetSpacing(32)
-            .AddChild(new DefaultTextTemplate()
-                .SetTitle("grid-demo.column.customer")
-                .BindDescription<Subscription>(s => s.Customer, UIBindingScope.Relative)
-            )
-            .AddChild(new DefaultTextTemplate()
-                .SetTitle("grid-demo.column.country")
-                .BindDescription<Subscription>(s => s.Country, UIBindingScope.Relative)
-            )
-            .AddChild(new DefaultTextTemplate()
-                .SetTitle("grid-demo.column.status")
-                .BindDescription<Subscription>(s => s.StatusCaption, UIBindingScope.Relative)
-            )
+        DefaultTextTemplate customer = new DefaultTextTemplate()
+            .SetTitle("grid-demo.column.customer")
+            .BindDescription<Subscription>(s => s.Customer, UIBindingScope.Relative);
+        DefaultTextTemplate country = new DefaultTextTemplate()
+            .SetTitle("grid-demo.column.country")
+            .BindDescription<Subscription>(s => s.Country, UIBindingScope.Relative);
+        DefaultTextTemplate status = new DefaultTextTemplate()
+            .SetTitle("grid-demo.column.status")
+            .BindDescription<Subscription>(s => s.StatusCaption, UIBindingScope.Relative);
+        StackPanelComponent usage = new StackPanelComponent()
+            .SetOrientation(UIOrientation.Vertical)
+            .SetSpacing(4)
+            .AddChild(UIText.Caption("grid-demo.column.usage").Muted())
             .AddChild(new ProgressComponent()
                 .BindValue<Subscription>(s => s.Usage, UIBindingScope.Relative)
                 .SetShowValue(true)
                 .SetValueUnit("%")
                 .SetWidth(UILayoutLength.Absolute(240))
+                .SetMaxWidth(UILayoutLength.Fill())
             );
 
-        // A table inside the detail keeps its rows: a click or Enter on one is that table's, and opens nothing of the grid's.
-        if (prices)
+        if (!prices)
         {
-            _ = detail.AddChild(new TableComponent()
+            return new WrapPanelComponent()
+                .SetSpacing(24)
+                .SetLineSpacing(12)
+                .AddChildren(customer, country, status, usage);
+        }
+
+        // A table inside the detail keeps its rows: a click or Enter on one is that table's, and opens nothing of the grid's.
+        return new WrapPanelComponent()
+            .SetSpacing(32)
+            .SetLineSpacing(16)
+            .AddChild(new StackPanelComponent()
+                .SetOrientation(UIOrientation.Vertical)
+                .SetSpacing(16)
+                .AddChild(new WrapPanelComponent()
+                    .SetSpacing(24)
+                    .SetLineSpacing(8)
+                    .AddChildren(customer, country, status)
+                )
+                .AddChild(usage)
+            )
+            .AddChild(new TableComponent()
                 .SetItems(PlanPrice.List())
                 .AddTextColumn<PlanPrice>("grid-demo.column.plan", p => p.Plan)
                 .AddTextColumn<PlanPrice>("grid-demo.detail.per-server", p => p.Price, UIGridUnit.Absolute(160), UITextAlignment.End)
-                .SetWidth(UILayoutLength.Absolute(320))
+                .SetSurface(UISurfaceStyle.Surface)
+                .SetWidth(UILayoutLength.Absolute(280))
+                .SetMaxWidth(UILayoutLength.Fill())
             );
-        }
-
-        return detail;
     }
 
     /// <summary>

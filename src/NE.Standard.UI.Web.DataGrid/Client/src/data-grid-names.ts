@@ -55,6 +55,8 @@ export const ClientNames = {
     editorCancelClass: "ui-data-grid__editor-cancel",
     editingCellClass: "ui-data-grid__cell--editing",
     detailClass: "ui-data-grid__detail",
+    /** On an open `.ui-data-grid__detail`: the visible inner viewport width of `.ui-table__scroll` / host, in pixels. */
+    detailWidthVariable: "--ui-data-grid-detail-width",
     verdictClass: "ui-data-grid__verdict",
     /** The id prefix a row's chevron and its header cell are given to be named by (`aria-labelledby`) through `context.dom.ensureId`. */
     nameIdPrefix: "ui-data-grid-name-"

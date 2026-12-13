@@ -24,6 +24,7 @@ internal sealed class FiltersView : DataGridDemoView, IUIViewDefinition
                     .SetOrientation(UIOrientation.Vertical)
                     .SetSpacing(8)
                     .AddChild(SubscriptionGrid.Create("subscriptions-flyout", band: true, totals: true, prices: true)
+                        .Virtualized()
                         .BindItems<FiltersController>(c => c.Subscriptions)
                         .SetEditable(false)
                         // One at a time, by a click on the row: no column of checkboxes, and the choice is said as it changes.
@@ -42,6 +43,7 @@ internal sealed class FiltersView : DataGridDemoView, IUIViewDefinition
                     .SetOrientation(UIOrientation.Vertical)
                     .SetSpacing(8)
                     .AddChild(SubscriptionGrid.Create("subscriptions-keys", band: true)
+                        .Virtualized()
                         .BindItems<FiltersController>(c => c.Subscriptions)
                         .SetEditable(false)
                         .SetResizableColumns(true)
