@@ -10,7 +10,8 @@
 
 // A row a step taller than the table's, with more air in its cells: a grid is a screen's main surface, read row by row. The grid's
 // own rows only, as every row and header rule here: a table in a row's detail keeps its own.
-.ui-data-grid > .ui-table__scroll > [data-ui-items-host] > .ui-table__row {
+.ui-data-grid > .ui-table__scroll > [data-ui-items-host] > .ui-table__row,
+.ui-data-grid > .ui-table__scroll > [data-ui-items-host] > [data-ui-empty-placeholder] {
     min-height: @ui-row-height-sm;
 }
 
