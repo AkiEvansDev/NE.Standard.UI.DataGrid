@@ -272,7 +272,8 @@
     line-height: var(--ui-text-caption-line-height);
 }
 
-// A column chooser is a menu popup: its flyout uses a list popup's 4 px padding rather than a form flyout's 12 px, and the menu spans the placement host.
+// A column chooser is a menu popup: its flyout uses a list popup's 4 px padding and flex column layout on desktop so sticky shades
+// pin cleanly without 24-column grid auto-placement tracks, while mobile sheets stay on the shared flyout sheet grid.
 .ui-flyout__content.ui-data-grid__columns-panel {
     .ui-popup-list-scroll(@ui-space-1);
     min-width: 11rem;
@@ -280,6 +281,11 @@
     > [data-ui-id] {
         grid-column: 1 / -1;
     }
+}
+
+.ui-flyout--open > .ui-flyout__content.ui-data-grid__columns-panel:where(:not([data-ui-sheet])) {
+    display: flex;
+    flex-direction: column;
 }
 
 // The footer of totals: the header's tracks, on the table's own ground under a 1px top rule, as an implicit row of the scroll

@@ -1,7 +1,7 @@
 // The client half of the cell parity check, against the corpus DataGridCellFormatterTests reads, over the framework's own
 // formatters loaded from its source, so the corpus pins the grid's reading of a value, not a stand-in's.
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import assert from "node:assert/strict";
@@ -23,15 +23,16 @@ type CellCase = {
     readonly expected: string;
 };
 
-const repository = resolve(dirname(fileURLToPath(import.meta.url)), "../../../../../..");
-const corpus = JSON.parse(readFileSync(resolve(repository, "eng/Tests/Shared/datagrid-cell-corpus.json"), "utf8")) as {
+const here = dirname(fileURLToPath(import.meta.url));
+const corpus = JSON.parse(readFileSync(resolve(here, "datagrid-cell-corpus.json"), "utf8")) as {
     readonly numberCulture: NumberCulturePack;
     readonly temporalCulture: TemporalCulturePack;
     readonly cultures: Readonly<Record<string, { readonly numberCulture: NumberCulturePack; readonly temporalCulture: TemporalCulturePack }>>;
     readonly cases: readonly CellCase[];
 };
 
-const frameworkRendering = resolve(repository, "src/Platforms/Web/NE.Standard.UI.Web/Client/src/rendering");
+const monorepoClient = resolve(here, "../../../../../../src/Platforms/Web/NE.Standard.UI.Web/Client/src");
+const frameworkRendering = resolve(existsSync(monorepoClient) ? monorepoClient : resolve(here, "../../../../tests/framework-client"), "rendering");
 const { numberFormatting } = await import(pathToFileURL(resolve(frameworkRendering, "number-format.ts")).href) as { readonly numberFormatting: NumberFormatting };
 const { temporalFormatting } = await import(pathToFileURL(resolve(frameworkRendering, "temporal-format.ts")).href) as { readonly temporalFormatting: TemporalFormatting };
 

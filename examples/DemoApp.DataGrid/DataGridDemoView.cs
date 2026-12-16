@@ -221,6 +221,7 @@ public abstract class DataGridDemoView : UIViewBase
     /// <summary>One source in the framework's code field, read-only, with its own integrated title and copy button.</summary>
     private static CodeInputComponent CreateCodePane(string source, int rows)
         => new CodeInputComponent()
+            .SetAppearance(UIInputAppearance.Ghost)
             .SetIcon(MaterialIcons.Outlined(CodeIcon))
             .SetTitle("grid-demo.code")
             .SetLanguage(UICodeLanguages.CSharp)

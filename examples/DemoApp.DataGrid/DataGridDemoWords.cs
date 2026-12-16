@@ -28,6 +28,7 @@ internal static class DataGridDemoWords
         ["grid-demo.column.paid"] = "Paid",
         ["grid-demo.column.price"] = "Per server",
         ["grid-demo.column.note"] = "Note",
+        ["grid-demo.column.action"] = "Action",
 
         ["grid-demo.plan.starter"] = "Starter",
         ["grid-demo.plan.standard"] = "Standard",
@@ -79,7 +80,11 @@ internal static class DataGridDemoWords
         ["grid-demo.source.no-terms.one"] = "No terms: the source answers in its own order, {rows} row.",
         ["grid-demo.source.no-terms.other"] = "No terms: the source answers in its own order, {rows} rows.",
         ["grid-demo.source.matches.one"] = "{terms} — {rows} row matches, read on the server.",
-        ["grid-demo.source.matches.other"] = "{terms} — {rows} rows match, read on the server."
+        ["grid-demo.source.matches.other"] = "{terms} — {rows} rows match, read on the server.",
+        ["grid-demo.audit.ping"] = "Check health",
+        ["grid-demo.audit.hint"] = "Expand two or more rows at once, click Check health, or try editing Servers on a cancelled subscription.",
+        ["grid-demo.audit.pinged"] = "{number} ({customer}): health check green at {usage}% load.",
+        ["grid-demo.audit.refused"] = "{number} is cancelled — server invariant refused seat resize and reset to 1."
     };
 
     // Chinese has one plural form, so a plural key has only its ".other".
@@ -97,6 +102,7 @@ internal static class DataGridDemoWords
         ["grid-demo.column.paid"] = "已付",
         ["grid-demo.column.price"] = "每台服务器",
         ["grid-demo.column.note"] = "备注",
+        ["grid-demo.column.action"] = "操作",
 
         ["grid-demo.plan.starter"] = "入门版",
         ["grid-demo.plan.standard"] = "标准版",
@@ -145,7 +151,11 @@ internal static class DataGridDemoWords
         ["grid-demo.source.edit-hint"] = "双击单元格即可编辑：写入经由数据源，数据源保存后重新读取该订阅。",
         ["grid-demo.source.row-gone"] = "第 {id} 行不在任一窗口中。",
         ["grid-demo.source.no-terms.other"] = "没有条件：数据源按自身顺序返回 {rows} 行。",
-        ["grid-demo.source.matches.other"] = "{terms} — 服务器上有 {rows} 行匹配。"
+        ["grid-demo.source.matches.other"] = "{terms} — 服务器上有 {rows} 行匹配。",
+        ["grid-demo.audit.ping"] = "健康检查",
+        ["grid-demo.audit.hint"] = "可同时展开多行详情、点击“健康检查”，或尝试修改已取消订阅的服务器数。",
+        ["grid-demo.audit.pinged"] = "{number}（{customer}）：健康检查正常，当前负载 {usage}%。",
+        ["grid-demo.audit.refused"] = "{number} 已取消 — 服务端规则拒绝调整席位并已恢复为 1。"
     };
 
     public static IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> Build()

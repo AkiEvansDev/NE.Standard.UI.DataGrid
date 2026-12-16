@@ -139,4 +139,39 @@ internal sealed partial class ColumnsController : UIControllerBase
 
         return UIPhrase.Of("grid-demo.edited", ("number", line.Number), ("column", new UIPhrase(caption)), ("value", value));
     }
+
+    [RecursiveMember(false)]
+    public RecursiveCollection<Subscription> AuditRows { get; } = [.. SubscriptionCatalogue.Slice(2_000, 10)];
+
+    [RecursiveMember]
+    public partial UIPhrase? AuditStatus { get; set; } = new("grid-demo.audit.hint");
+
+    [UICommand]
+    public void PingSubscription(string id)
+    {
+        Subscription? row = AuditRows.FirstOrDefault(candidate => candidate.Id == id);
+        AuditStatus = row is null
+            ? UIPhrase.Of("grid-demo.columns.row-gone", ("id", id))
+            : UIPhrase.Of("grid-demo.audit.pinged", ("number", row.Number), ("customer", row.Customer), ("usage", row.Usage));
+    }
+
+    [UICommand]
+    public void AuditCellEdited(string id, string column)
+    {
+        Subscription? row = AuditRows.FirstOrDefault(candidate => candidate.Id == id);
+        if (row is null)
+            return;
+
+        if (row.Status == SubscriptionStatus.Cancelled)
+        {
+            // Server invariant: cancelled subscriptions cannot have their seats resized; restore from record baseline.
+            row.Seats = 1;
+            row.Refresh();
+            AuditStatus = UIPhrase.Of("grid-demo.audit.refused", ("number", row.Number));
+            return;
+        }
+
+        row.Refresh();
+        AuditStatus = SubscriptionGrid.EditedLine(row, column, Context.Handle.Session.Language);
+    }
 }

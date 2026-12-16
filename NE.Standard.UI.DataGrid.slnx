@@ -12,6 +12,10 @@
     <Project Path="examples/DemoApp.DataGrid.Web/DemoApp.DataGrid.Web.csproj" />
   </Folder>
 
+  <Folder Name="/tests/">
+    <Project Path="tests/NE.Test.Standard.UI.DataGrid/NE.Test.Standard.UI.DataGrid.csproj" />
+  </Folder>
+
   <Folder Name="/solution/">
     <File Path=".editorconfig" />
     <File Path=".oxlintrc.json" />

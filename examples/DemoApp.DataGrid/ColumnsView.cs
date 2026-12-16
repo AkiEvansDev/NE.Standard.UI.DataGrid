@@ -98,6 +98,49 @@ internal sealed class ColumnsView : DataGridDemoView, IUIViewDefinition
                         .OnCellEdit(nameof(ColumnsController.QuoteLineEdited))
                     )
                     .AddChild(CreateStatus<ColumnsController>(c => c.QuoteStatus))
+            ),
+            Example("Multiple open details, row actions and Min / Average / Max aggregates",
+                "Enabling SetMultipleDetails(true) lets several detail rows stay expanded side by side for comparison, footer columns compute Min, Average and Max alongside Count, and server OnCellEdit enforces business invariants (cancelled subscriptions refuse seat upgrades).",
+                new StackPanelComponent()
+                    .SetOrientation(UIOrientation.Vertical)
+                    .SetSpacing(8)
+                    .AddChild(new DataGridComponent("sla-audit")
+                        .AddDetailColumn()
+                        .AddTextColumn<Subscription>("ID", s => s.Number, sortable: true, UIGridUnit.Absolute(130), aggregate: UIDataGridAggregate.Count, content: true)
+                        .AddTextColumn<Subscription>("grid-demo.column.customer", s => s.Customer, sortable: true, UIGridUnit.Absolute(220))
+                        .AddEditableColumn("grid-demo.column.status", new TextComponent()
+                            .BindBadgeTitle<Subscription>(s => s.StatusCaption, UIBindingScope.Relative)
+                            .BindBadgeVariant<Subscription>(s => s.StatusVariant, UIBindingScope.Relative),
+                            new SelectComponent()
+                                .SetOptions([.. System.Linq.Enumerable.Select(SubscriptionChoices.Statuses, static choice => new OptionItem { Id = choice.Value, Title = choice.Caption })])
+                                .BindValue<Subscription>(s => s.Status, UIBindingScope.Relative),
+                            sortPath: nameof(Subscription.Status), width: UIGridUnit.Absolute(240)
+                        )
+                        .AddNumberColumn<Subscription>("grid-demo.column.servers", s => s.Seats, "N0", UIGridUnit.Absolute(130), editable: true, aggregate: UIDataGridAggregate.Max, configureEditor: static editor => editor.SetAllowDecimals(false).SetMin(1).SetMax(SubscriptionRecord.MaxSeats))
+                        .AddNumberColumn<Subscription>("grid-demo.column.usage", s => s.Usage, "N0", UIGridUnit.Absolute(130), aggregate: UIDataGridAggregate.Average)
+                        .AddMoneyColumn<Subscription>("grid-demo.column.monthly", s => s.Monthly, "€", width: UIGridUnit.Absolute(150), aggregate: UIDataGridAggregate.Min)
+                        .AddColumn("grid-demo.column.action", new ButtonComponent()
+                            .SetVariant(UIButtonVariant.Ghost)
+                            .SetSize(UISize.Small)
+                            .SetTitle("grid-demo.audit.ping")
+                            .OnClick(nameof(ColumnsController.PingSubscription), UIAction.ArgCurrentItemKey("id")),
+                            width: UIGridUnit.Absolute(120)
+                        )
+                        .SetMultipleDetails(true)
+                        .SetDetailTemplate(new WrapPanelComponent()
+                            .SetSpacing(24)
+                            .SetLineSpacing(8)
+                            .AddChildren(
+                                new DefaultTextTemplate().SetTitle("grid-demo.column.country").BindDescription<Subscription>(s => s.Country, UIBindingScope.Relative),
+                                new DefaultTextTemplate().SetTitle("grid-demo.column.plan").BindDescription<Subscription>(s => s.Plan, UIBindingScope.Relative)
+                            )
+                        )
+                        .BindItems<ColumnsController>(c => c.AuditRows)
+                        .OnCellEdit(nameof(ColumnsController.AuditCellEdited))
+                        .SetStriped(true)
+                        .SetRowHoverable(true)
+                    )
+                    .AddChild(CreateStatus<ColumnsController>(c => c.AuditStatus))
             )
         ];
 }

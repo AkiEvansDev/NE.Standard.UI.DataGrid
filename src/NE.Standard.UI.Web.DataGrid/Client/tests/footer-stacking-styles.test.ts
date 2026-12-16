@@ -3,21 +3,22 @@
 // holds the focus, whose field's popup must reach over it.
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import less from "less";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const repository = resolve(here, "../../../../../..");
+const monorepoClient = resolve(here, "../../../../../../src/Platforms/Web/NE.Standard.UI.Web/Client/src");
+const frameworkClient = existsSync(monorepoClient) ? monorepoClient : resolve(here, "../../../../tests/framework-client");
 
 async function compile(path: string): Promise<string> {
     return (await less.render(readFileSync(path, "utf8"), { filename: path })).css;
 }
 
 const grid = await compile(resolve(here, "../src/styles/ui-data-grid.less"));
-const core = await compile(resolve(repository, "src/Platforms/Web/NE.Standard.UI.Web/Client/src/ui.less"));
+const core = await compile(resolve(frameworkClient, "ui.less"));
 
 /** The z-index of the first rule in `css` whose selector list ends with `selector` and whose body matches `body`. */
 function zIndex(css: string, selector: string, body = /z-index/): number {
