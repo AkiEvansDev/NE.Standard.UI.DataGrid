@@ -89,7 +89,7 @@ internal sealed class ColumnsView : DataGridDemoView, IUIViewDefinition
                         .AddMoneyColumn<QuoteLine>("grid-demo.column.price", q => q.Price, "€", width: UIGridUnit.Absolute(160), editable: true, configureEditor: editor => editor
                             .Validate(UIValidationTrigger.Change, UIComparisonOperator.LessOrEqual, QuoteLine.PriceLimit, "grid-demo.quote.price-rule", UIValidationSeverity.Warning)
                         )
-                        .AddTextColumn<QuoteLine>("grid-demo.column.note", q => q.Note, sortable: true, UIGridUnit.Absolute(240), editable: true, configureEditor: editor => editor
+                        .AddTextColumn<QuoteLine>("grid-demo.column.note", q => q.Note, sortable: true, UIGridUnit.Auto(min: 160), editable: true, configureEditor: editor => editor
                             .Required("grid-demo.quote.note-rule", severity: UIValidationSeverity.Info)
                         )
                         // Not editable: the servers times the price, and changes with either.
@@ -107,7 +107,7 @@ internal sealed class ColumnsView : DataGridDemoView, IUIViewDefinition
                     .AddChild(new DataGridComponent("sla-audit")
                         .AddDetailColumn()
                         .AddTextColumn<Subscription>("ID", s => s.Number, sortable: true, UIGridUnit.Absolute(130), aggregate: UIDataGridAggregate.Count, content: true)
-                        .AddTextColumn<Subscription>("grid-demo.column.customer", s => s.Customer, sortable: true, UIGridUnit.Absolute(220))
+                        .AddTextColumn<Subscription>("grid-demo.column.customer", s => s.Customer, sortable: true, UIGridUnit.Auto(min: 160))
                         .AddEditableColumn("grid-demo.column.status", new TextComponent()
                             .BindBadgeTitle<Subscription>(s => s.StatusCaption, UIBindingScope.Relative)
                             .BindBadgeVariant<Subscription>(s => s.StatusVariant, UIBindingScope.Relative),

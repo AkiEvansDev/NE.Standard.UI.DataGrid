@@ -323,14 +323,14 @@ past either edge — and the editor opened on it — is scrolled into the box, c
 says `pinned: true` stays in place while the rest slide under it. Pinned columns lead the grid; one after an unpinned
 column is refused.
 
-How wide the grid is, its columns say. A column's width is a floor and a share, not an exact size: it never goes under the
-width it was given, and whatever the grid has beyond the sum of them the columns share in proportion. So a grid always
-fills its box, and one whose widths add up past the box is the one that scrolls sideways.
+How wide the grid is, its columns say. `UIGridUnit.Absolute(px)` holds an exact pixel width, `UIGridUnit.Auto()` (or
+`UIGridUnit.Auto(min: px)`) fits its content and stretches into spare room, and `UIGridUnit.Star(weight, min: px)` claims a
+proportional share above a floor; when the columns add up past the box, the grid scrolls sideways.
 
 ```csharp
 new DataGridComponent("orders")
     .AddTextColumn("Order", nameof(Order.Number), sortable: true, UIGridUnit.Absolute(120), pinned: true)
-    .AddEditableColumn("Customer", template, editor, sortPath: nameof(Order.Customer), width: UIGridUnit.Absolute(240), pinned: true)
+    .AddEditableColumn("Customer", template, editor, sortPath: nameof(Order.Customer), width: UIGridUnit.Auto(min: 220), pinned: true)
     .AddTextColumn("Country", nameof(Order.Country), width: UIGridUnit.Absolute(180))
 ```
 

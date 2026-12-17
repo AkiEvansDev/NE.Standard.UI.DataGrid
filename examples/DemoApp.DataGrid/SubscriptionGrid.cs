@@ -22,9 +22,9 @@ internal static class SubscriptionGrid
     /// </summary>
     public static DataGridComponent Create(string? id = null, bool wide = false, bool band = false, bool chooser = false, bool totals = false, bool prices = false)
     {
-        // A column's width is its floor and its share (TableComponentRenderer): the floors add up to the width a grid needs, the wide
-        // grid's past the page and the others' past a phone or a half-width column. A box narrower than that sum scrolls sideways.
-        UIGridUnit customer = UIGridUnit.Absolute(wide ? 320 : 240);
+        // Fixed columns keep exact tabular pixel widths while Customer stretches to absorb spare room when columns hide or the box widens;
+        // a box narrower than the sum of column widths scrolls sideways.
+        UIGridUnit customer = UIGridUnit.Auto(min: wide ? 260 : 180);
         UIGridUnit country = UIGridUnit.Absolute(wide ? 240 : 180);
         UIGridUnit plan = UIGridUnit.Absolute(wide ? 200 : 140);
         UIGridUnit status = UIGridUnit.Absolute(wide ? 260 : 240);
