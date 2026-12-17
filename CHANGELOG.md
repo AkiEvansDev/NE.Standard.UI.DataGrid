@@ -2,9 +2,9 @@
 
 Each section below becomes the GitHub release body for that tag (`v<version>` in `NE.Standard.UI.DataGrid`) and is removed from this file after the release is cut.
 
-## 2.21.1
+## 2.22.0
 
 ### Changed
 
-- Updated `README.md` and `DemoApp.DataGrid` column widths (`Auto(min)` alongside `Absolute`) for the framework's 2.21.1 explicit table column track sizing.
-- Built on the framework's 2.21.1 release.
+- Synced plugin Less mixins (`ne-standard-ui.less`) with the framework's 2.22.0 intrinsic ends-wrapping mixins (`.ui-ends-wrap()`, `.ui-ends-wrap-start()`, `.ui-ends-wrap-end()`).
+- Built on the framework's 2.22.0 release.
