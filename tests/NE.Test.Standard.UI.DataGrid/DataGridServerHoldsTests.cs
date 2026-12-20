@@ -104,7 +104,10 @@ internal sealed class HeldGridView : UIViewBase, IUIViewDefinition
                 .AddChild(Grid("relative").BindEditable(nameof(HeldSettings.CanEdit), UIBindingScope.Relative))
             )
             .AddChild(Grid("closed-editor", static editor => editor.SetEnabled(false)).BindEditable(nameof(HeldGridController.CanEdit)))
-            .AddChild(Grid("own-editor", static editor => editor.Bind(IVisualComponent.EnabledProperty, nameof(HeldGridController.EditorOpen))));
+            .AddChild(Grid("own-editor", static editor => editor.Bind(IVisualComponent.EnabledProperty, nameof(HeldGridController.EditorOpen))))
+            .AddChild(ReconfiguredGrid("reclosed-after-bind", reopen: false))
+            .AddChild(ReconfiguredGrid("reclosed-after-optional-bind", reopen: false, optional: true))
+            .AddChild(ReconfiguredGrid("reopened-after-bind", reopen: true));
 
     // The editable column comes before Editable is said, as an author may write it.
     private static DataGridComponent Grid(string id, Action<TextInputComponent>? configureEditor = null)
@@ -112,6 +115,20 @@ internal sealed class HeldGridView : UIViewBase, IUIViewDefinition
             .BindItems(nameof(HeldGridController.Rows))
             .AddTextColumn("Name", nameof(HeldRow.Name), sortable: true, editable: true, configureEditor: configureEditor)
             .OnCellEdit(nameof(HeldGridController.Edit));
+
+    private static DataGridComponent ReconfiguredGrid(string id, bool reopen, bool optional = false)
+    {
+        DataGridComponent grid = Grid(id);
+        _ = optional
+            ? grid.Bind(DataGridComponent.EditableProperty, nameof(HeldGridController.CanEdit), optional: true)
+            : grid.BindEditable(nameof(HeldGridController.CanEdit));
+        _ = grid.Regions;
+
+        if (optional)
+            _ = grid.Unbind(DataGridComponent.EditableProperty);
+
+        return grid.SetEditable(reopen);
+    }
 }
 
 /// <summary>
@@ -244,6 +261,42 @@ public sealed class DataGridServerHoldsTests
 
         _ = grid.SetEditable(true).Regions;
         Assert.Null(editor.Enabled);
+    }
+
+    [Theory]
+    [InlineData("reclosed-after-bind")]
+    [InlineData("reclosed-after-optional-bind")]
+    public async Task StaticEditableFalseAfterBindEditableClosesServerWriteGate(string gridId)
+    {
+        await using UITestApp app = UITestApp.Create<HeldUIStartup>();
+        (IUIHost host, RuntimeResolution resolution) = await AttachAsync(app);
+        HeldGridController controller = Assert.IsType<HeldGridController>(resolution.Runtime!.Controller);
+        UIComponentId editor = EditorOf(resolution.ViewResolution.View, gridId);
+
+        controller.CanEdit = true;
+
+        _ = await WriteAsync(host, resolution, editor, "Forged");
+        _ = await RaiseAsync(host, resolution, editor);
+
+        Assert.Equal("Saved", controller.Rows[0].Name);
+        Assert.Equal(0, controller.Edits);
+    }
+
+    [Fact]
+    public async Task StaticEditableTrueAfterBindEditableRemovesGridBindingAndOpensServerWriteGate()
+    {
+        await using UITestApp app = UITestApp.Create<HeldUIStartup>();
+        (IUIHost host, RuntimeResolution resolution) = await AttachAsync(app);
+        HeldGridController controller = Assert.IsType<HeldGridController>(resolution.Runtime!.Controller);
+        UIComponentId editor = EditorOf(resolution.ViewResolution.View, "reopened-after-bind");
+
+        Assert.False(controller.CanEdit);
+
+        _ = await WriteAsync(host, resolution, editor, "Reopened");
+        _ = await RaiseAsync(host, resolution, editor);
+
+        Assert.Equal("Reopened", controller.Rows[0].Name);
+        Assert.Equal(1, controller.Edits);
     }
 
     /// <summary>The row as the page is sent it: kept to the grid's column, sort, search and edit paths, the secret no path names left out.</summary>

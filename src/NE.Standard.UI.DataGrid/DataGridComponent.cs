@@ -552,6 +552,13 @@ public abstract partial class DataGridComponent<T> : TableComponent<T>, IPressab
                 if (closed)
                 {
                     closed = false;
+
+                    if (boundByGrid)
+                    {
+                        _ = editor.Unbind(IVisualComponent.EnabledProperty);
+                        boundByGrid = false;
+                    }
+
                     editor.Enabled = authored;
                 }
 
@@ -575,6 +582,12 @@ public abstract partial class DataGridComponent<T> : TableComponent<T>, IPressab
             }
             else
             {
+                if (boundByGrid)
+                {
+                    _ = editor.Unbind(IVisualComponent.EnabledProperty);
+                    boundByGrid = false;
+                }
+
                 editor.Enabled = false;
             }
         }
