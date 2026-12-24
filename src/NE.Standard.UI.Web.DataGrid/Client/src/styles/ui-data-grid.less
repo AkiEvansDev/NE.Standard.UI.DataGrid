@@ -105,7 +105,8 @@
     }
 
     // In a column aligned to the end the mark stands before the caption, so the caption ends where the values end.
-    .ui-table__header-cell--end > :is(.ui-data-grid__sort-mark, .ui-data-grid__sort-idle) {
+    .ui-table__header-cell--end > .ui-data-grid__sort-mark,
+    .ui-table__header-cell--end > .ui-data-grid__sort-idle {
         order: -1;
         margin-inline: 0 @ui-space-2;
     }
@@ -121,7 +122,8 @@
         grid-area: 1 / 2;
     }
 
-    .ui-table__header-cell--center[data-ui-grid-sort] > :is(.ui-data-grid__sort-mark, .ui-data-grid__sort-idle) {
+    .ui-table__header-cell--center[data-ui-grid-sort] > .ui-data-grid__sort-mark,
+    .ui-table__header-cell--center[data-ui-grid-sort] > .ui-data-grid__sort-idle {
         grid-area: 1 / 3;
         justify-self: start;
     }
