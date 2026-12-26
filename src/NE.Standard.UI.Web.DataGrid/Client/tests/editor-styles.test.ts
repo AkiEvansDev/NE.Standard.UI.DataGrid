@@ -110,9 +110,15 @@ test("the filters' panel keeps no cap of its own: the core holds the flyout insi
 });
 
 test("the search band divides its trailing flyout buttons from the search input with a 4 px-inset 1 px rule and never lifts its flyouts off the background ground", () => {
+    const band = declarations(".ui-data-grid__band") ?? "";
+    const pager = declarations(".ui-data-grid > .ui-pager") ?? "";
     const divider = declarations(".ui-data-grid__band > .ui-data-grid__filter + .ui-flyout") ?? "";
     const bandChild = declarations(":where(.ui-data-grid__band) > :where(:not(.ui-field-box, .ui-button-group, .ui-color-input__tabs))") ?? "";
 
+    assert.match(band, /--ui-table-columns: initial;/);
+    assert.match(band, /--ui-table-sized-columns: initial;/);
+    assert.match(pager, /--ui-table-columns: initial;/);
+    assert.match(pager, /--ui-table-sized-columns: initial;/);
     assert.match(divider, /align-self: stretch;/);
     assert.match(divider, /align-content: center;/);
     assert.match(divider, /height: auto;/);

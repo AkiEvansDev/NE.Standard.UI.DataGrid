@@ -74,7 +74,6 @@ internal sealed partial class ColumnsController : UIControllerBase
 
         _ = await Context.Downloads
             .DownloadAsync(
-                Context.Handle,
                 "subscriptions.csv",
                 "text/csv",
                 (stream, ct) => UIDataGridCsv.WriteAsync(stream, SubscriptionGrid.ExportColumns, Subscriptions, csvOptions, ct),

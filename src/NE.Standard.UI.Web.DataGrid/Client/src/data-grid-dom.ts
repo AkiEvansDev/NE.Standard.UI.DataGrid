@@ -29,16 +29,27 @@ export function isOwnRow(grid: HTMLElement, row: Element, names: DomNames): bool
     return host !== null && host.hasAttribute(names.itemsHost) && scroll !== null && scroll.classList.contains(names.tableScrollClass) && scroll.parentElement === grid;
 }
 
-/** Whether a node stands inside a grid's own items host rather than in its band, header, footer or pager. */
+/** Whether a node stands inside a grid's own items host rather than in its band, header, footer, pager or an outer list. */
 function isInsideOwnHost(node: Node | null, names: DomNames): boolean {
     const target = node instanceof Element ? node : node?.parentElement ?? null;
 
     if (target === null)
         return false;
 
-    const nearest = target.closest(`[${names.itemsHost}], ${RootSelector}`);
+    const grid = target.closest(RootSelector);
 
-    return nearest !== null && nearest.hasAttribute(names.itemsHost);
+    if (grid === null)
+        return false;
+
+    for (let current: Element | null = target; current !== null && current !== grid; current = current.parentElement) {
+        if (current.hasAttribute(names.itemsHost)
+            && current.parentElement?.classList.contains(names.tableScrollClass) === true
+            && current.parentElement.parentElement === grid) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /** Skips row and spacer childList churn inside an items host unless a nested grid was mounted. */

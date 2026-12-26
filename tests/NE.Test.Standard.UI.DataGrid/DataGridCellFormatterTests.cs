@@ -9,6 +9,7 @@ using NE.Standard.UI.Abstractions.Items;
 using NE.Standard.UI.Abstractions.Styling;
 using NE.Standard.UI.DataGrid;
 using NE.Standard.UI.Primitives.Localization;
+using NE.Standard.UI.Shell.Localization;
 using NE.Standard.UI.Web.Abstractions.Theming;
 using NE.Standard.UI.Web.DataGrid;
 using Xunit;
@@ -75,15 +76,15 @@ public sealed class DataGridCellFormatterTests
     {
         JsonNode corpus = ReadCorpus();
 
-        Assert.True(JsonNode.DeepEquals(JsonSerializer.SerializeToNode(WebNumberCulturePack.FromCulture(CultureInfo.InvariantCulture), JsonOptions), corpus["numberCulture"]));
-        Assert.True(JsonNode.DeepEquals(JsonSerializer.SerializeToNode(WebTemporalCulturePack.FromCulture(CultureInfo.InvariantCulture), JsonOptions), corpus["temporalCulture"]));
+        Assert.True(JsonNode.DeepEquals(JsonSerializer.SerializeToNode(UINumberCulturePack.FromCulture(CultureInfo.InvariantCulture), JsonOptions), corpus["numberCulture"]));
+        Assert.True(JsonNode.DeepEquals(JsonSerializer.SerializeToNode(UITemporalCulturePack.FromCulture(CultureInfo.InvariantCulture), JsonOptions), corpus["temporalCulture"]));
 
         foreach ((var name, JsonNode? packs) in corpus["cultures"]!.AsObject())
         {
             CultureInfo culture = CultureInfo.GetCultureInfo(name);
 
-            Assert.True(JsonNode.DeepEquals(JsonSerializer.SerializeToNode(WebNumberCulturePack.FromCulture(culture), JsonOptions), packs!["numberCulture"]), name);
-            Assert.True(JsonNode.DeepEquals(JsonSerializer.SerializeToNode(WebTemporalCulturePack.FromCulture(culture), JsonOptions), packs["temporalCulture"]), name);
+            Assert.True(JsonNode.DeepEquals(JsonSerializer.SerializeToNode(UINumberCulturePack.FromCulture(culture), JsonOptions), packs!["numberCulture"]), name);
+            Assert.True(JsonNode.DeepEquals(JsonSerializer.SerializeToNode(UITemporalCulturePack.FromCulture(culture), JsonOptions), packs["temporalCulture"]), name);
         }
     }
 
@@ -134,9 +135,9 @@ public sealed class DataGridCellFormatterTests
         UIDataGridColumn column = new("value", "Value", UIGridUnit.Auto()) { Kind = kind, Format = format, Currency = currency };
         object value = kind == UIDataGridColumnKind.Date ? new DateTime(2026, 9, 12) : -1823.25m;
         Func<object, UIDataGridColumn, string?> file = DataGridCellFormatter.AsCsvFormat(culture, null);
-        WebNumberCulturePack number = WebNumberCulturePack.FromCulture(culture);
-        WebNumberCulturePack money = number with { CurrencySymbol = "€" };
-        WebTemporalCulturePack temporal = WebTemporalCulturePack.FromCulture(culture);
+        UINumberCulturePack number = UINumberCulturePack.FromCulture(culture);
+        UINumberCulturePack money = number with { CurrencySymbol = "€" };
+        UITemporalCulturePack temporal = UITemporalCulturePack.FromCulture(culture);
         Func<string> bare = kind switch
         {
             UIDataGridColumnKind.Date => () => WebTemporalFormat.Format(new DateTime(2026, 9, 12), format, temporal),

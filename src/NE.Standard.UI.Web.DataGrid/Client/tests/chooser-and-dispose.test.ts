@@ -3,6 +3,7 @@ import test from "node:test";
 
 import type { PluginEngineContext } from "ne-standard-ui";
 import { DataGridChooserEngine } from "../src/data-grid-chooser-engine.ts";
+import { outsideHostOrAddsGrid } from "../src/data-grid-dom.ts";
 import { CellEditAnswers } from "../src/data-grid-edit-engine.ts";
 import { DataGridEngine } from "../src/data-grid-engine.ts";
 import { DetailColumnKey, GridClasses } from "../src/data-grid-names.ts";
@@ -56,6 +57,9 @@ test("the last shown data column stays locked even while the detail column is al
 
     const engine = new DataGridChooserEngine(real<PluginEngineContext>({
         root,
+        dom: {
+            ownDescendants: (owner: FakeElement, selector: string, boundarySelector: string) => [...owner.querySelectorAll(selector)].filter(element => element.closest(boundarySelector) === owner)
+        },
         names,
         tables: {
             isColumnHidden: (_table: Element, key: string) => hidden.has(key),
@@ -74,7 +78,6 @@ test("the last shown data column stays locked even while the detail column is al
                 element.setAttribute("aria-disabled", String(disabled));
             }
         },
-        ownDescendants: (owner: FakeElement, selector: string, boundarySelector: string) => [...owner.querySelectorAll(selector)].filter(element => element.closest(boundarySelector) === owner),
         observeComponents: () => null
     }));
 
@@ -105,7 +108,7 @@ test("disposing DataGridEngine disconnects every observer, unsubscribes handlers
 
     const engine = new DataGridEngine(real<PluginEngineContext>({
         root,
-        dom: { ensureId: (element: FakeElement, prefix: string) => (element.id ||= `${prefix}1`) },
+        dom: { ensureId: (element: FakeElement, prefix: string) => (element.id ||= `${prefix}1`), ownDescendants: () => [] },
         names,
         numbers: { parseInvariant: () => null },
         temporal: {},
@@ -114,21 +117,19 @@ test("disposing DataGridEngine disconnects every observer, unsubscribes handlers
                 stringStops++;
             }
         },
-        propertyPatchEngine: {
-            addValueChangeHandler: () => () => {
-                patchStops++;
-            }
-        },
         rows: {},
         values: { release: () => undefined },
         badges: {},
-        properties: {},
+        properties: {
+            onChange: () => () => {
+                patchStops++;
+            }
+        },
         tables: { isColumnHidden: () => false, setColumnHidden: () => undefined, columnOrder: () => [] },
         states: { isInert: () => false, setDisabled: () => undefined },
         focus: {},
         validation: {},
         shortcuts: { isPlainKey: () => true, isComposing: () => false },
-        ownDescendants: () => [],
         observeComponents: () => real<MutationObserver>({
             disconnect: () => {
                 disconnected++;
@@ -146,4 +147,43 @@ test("disposing DataGridEngine disconnects every observer, unsubscribes handlers
     assert.equal(patchStops, 1);
     assert.equal(fakeWindow.listeners.get("change")?.length ?? 0, 0);
     assert.equal(root.listenerCount(), 0);
+});
+
+test("outsideHostOrAddsGrid skips row churn only inside the grid's own .ui-table__scroll items host, never band menus or outer lists", () => {
+    const outerListHost = FakeElement.of("ui-items-view__host", { [names.itemsHost]: "" });
+    const bandMenuHost = FakeElement.of("ui-menu__host", { [names.itemsHost]: "" });
+    const band = FakeElement.of("ui-data-grid__band").append(bandMenuHost);
+    const ownRowHost = FakeElement.of("ui-table__host", { [names.itemsHost]: "" });
+    const scroll = FakeElement.of(names.tableScrollClass).append(ownRowHost);
+    const grid = FakeElement.of(GridClasses.root).append(band, scroll);
+    const outerItem = FakeElement.of("ui-items-view__item").append(grid);
+
+    outerListHost.append(outerItem);
+
+    // Row/spacer churn inside `grid > .ui-table__scroll > [data-ui-items-host]` without a nested grid is skipped (`false`).
+    const row = FakeElement.of(names.tableRowClass);
+    assert.equal(
+        outsideHostOrAddsGrid(real<MutationRecord>({ type: "childList", target: ownRowHost, addedNodes: [row], removedNodes: [] }), real(names)),
+        false
+    );
+
+    // Mounting a nested `.ui-data-grid` inside `ownRowHost` (e.g. row detail) is relevant (`true`).
+    const detailWrapper = FakeElement.of("ui-data-grid__detail").append(FakeElement.of(GridClasses.root));
+    assert.equal(
+        outsideHostOrAddsGrid(real<MutationRecord>({ type: "childList", target: ownRowHost, addedNodes: [detailWrapper], removedNodes: [] }), real(names)),
+        true
+    );
+
+    // Toolbar/menu items host inside `.ui-data-grid__band` is NOT the grid's row host (`true`).
+    const menuEntry = FakeElement.of(names.menuItemClass);
+    assert.equal(
+        outsideHostOrAddsGrid(real<MutationRecord>({ type: "childList", target: bandMenuHost, addedNodes: [menuEntry], removedNodes: [] }), real(names)),
+        true
+    );
+
+    // Removing/adding items on an outer enclosing `ItemsView` host wrapping the grid is NOT inside the grid's own row host (`true`).
+    assert.equal(
+        outsideHostOrAddsGrid(real<MutationRecord>({ type: "childList", target: outerListHost, addedNodes: [], removedNodes: [outerItem] }), real(names)),
+        true
+    );
 });

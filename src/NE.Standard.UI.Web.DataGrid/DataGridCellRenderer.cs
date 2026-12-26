@@ -6,6 +6,7 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 using NE.Standard.UI.Abstractions.Items;
 using NE.Standard.UI.DataGrid;
+using NE.Standard.UI.Primitives.Json;
 using NE.Standard.UI.Primitives.Localization;
 using NE.Standard.UI.Web.Abstractions.Html;
 using NE.Standard.UI.Web.Abstractions.Rendering;
@@ -100,7 +101,7 @@ public sealed class DataGridCellRenderer : WebComponentRendererBase
 
     /// <summary>A column's choices as the attribute writes them, serialized once for every cell of the column.</summary>
     internal static string ChoicesJson(IReadOnlyList<UIChoice> choices)
-        => ChoicesJsonByList.GetValue(choices, static list => JsonSerializer.Serialize(CaptionsByValue(list), WebWireJson.Options));
+        => ChoicesJsonByList.GetValue(choices, static list => JsonSerializer.Serialize(CaptionsByValue(list), UIWireJson.Options));
 
     /// <summary>Each caption by its value: an author's text as the plain string the page looks up, a key as its phrase, arguments and all.</summary>
     private static Dictionary<string, object> CaptionsByValue(IReadOnlyList<UIChoice> choices)

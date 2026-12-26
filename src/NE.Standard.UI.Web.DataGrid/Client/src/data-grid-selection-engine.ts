@@ -15,16 +15,22 @@ export class DataGridSelectionEngine {
     private readonly stopValueChanges: (() => void) | void;
     // The chosen keys as last said or pushed, per grid: a list that differs is the viewer's change, however made, and is said once.
     private readonly said = new WeakMap<HTMLElement, string | null>();
+    private sawNestedGridMount = false;
 
     public constructor(context: PluginEngineContext) {
         this.names = context.names;
         this.hostSelector = hostSelector(context.names);
 
         // A list the server pushed is the controller's own, not a change for it to hear about.
-        this.stopValueChanges = context.propertyPatchEngine.addValueChangeHandler(change => this.notePushed(context.root, change));
+        this.stopValueChanges = context.properties.onChange(change => this.notePushed(context.root, change));
 
         this.syncAll(context.root.querySelectorAll<HTMLElement>(RootSelector));
-        this.observer = context.observeComponents(context.root, RootSelector, { childList: true, attributeFilter: [context.names.selectedKey, context.names.selectedKeys] }, grids => this.syncAll(grids));
+        this.observer = context.observeComponents(context.root, RootSelector, {
+            childList: true,
+            addedOnly: true,
+            attributeFilter: [context.names.selectedKey, context.names.selectedKeys],
+            relevant: mutation => this.isRelevantMutation(mutation)
+        }, grids => this.syncAll(grids));
     }
 
     public dispose(): void {
@@ -67,8 +73,41 @@ export class DataGridSelectionEngine {
         }
     }
 
+    private isRelevantMutation(mutation: MutationRecord): boolean {
+        if (mutation.type !== "childList")
+            return mutation.target instanceof Element && (mutation.target.matches(RootSelector) || this.isOwnHost(mutation.target));
+
+        if (!(mutation.target instanceof Element && mutation.target.closest(RootSelector) !== null))
+            return true;
+
+        for (const node of mutation.addedNodes) {
+            if (node instanceof Element && (node.matches(RootSelector) || node.querySelector(RootSelector) !== null)) {
+                this.sawNestedGridMount = true;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private isOwnHost(target: Element): boolean {
+        return target.hasAttribute(this.names.itemsHost)
+            && target.parentElement?.classList.contains(this.names.tableScrollClass) === true
+            && target.parentElement.parentElement?.matches(RootSelector) === true;
+    }
+
     private syncAll(grids: Iterable<HTMLElement>): void {
-        for (const grid of grids)
+        const checkNested = this.sawNestedGridMount;
+
+        this.sawNestedGridMount = false;
+
+        for (const grid of grids) {
             this.sayChange(grid);
+
+            if (checkNested) {
+                for (const nested of grid.querySelectorAll<HTMLElement>(RootSelector))
+                    this.sayChange(nested);
+            }
+        }
     }
 }

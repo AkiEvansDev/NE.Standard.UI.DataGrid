@@ -1,7 +1,7 @@
 // The column chooser in the band: a check entry per column, following the root's hidden-columns list, so a column the viewport
 // hides below its tier unchecks itself.
 
-import type { ComponentStates, DomNames, OwnDescendants, PluginEngineContext, TableColumns } from "ne-standard-ui";
+import type { ComponentStates, DomNames, DomRegistry, PluginEngineContext, TableColumns } from "ne-standard-ui";
 import { gridOf, outsideHostOrAddsGrid, RootSelector } from "./data-grid-dom.ts";
 import { DetailColumnKey, GridClasses } from "./data-grid-names.ts";
 
@@ -9,7 +9,7 @@ export class DataGridChooserEngine {
     private readonly tables: TableColumns;
     private readonly states: ComponentStates;
     private readonly names: DomNames;
-    private readonly ownDescendants: OwnDescendants;
+    private readonly ownDescendants: DomRegistry["ownDescendants"];
     // A column's entry: the menu's check entry in the chooser's panel.
     private readonly entrySelector: string;
     private readonly observer: MutationObserver | null;
@@ -19,7 +19,7 @@ export class DataGridChooserEngine {
         this.tables = context.tables;
         this.states = context.states;
         this.names = context.names;
-        this.ownDescendants = context.ownDescendants;
+        this.ownDescendants = context.dom.ownDescendants.bind(context.dom);
         this.entrySelector = `.${GridClasses.columnsPanel} .${context.names.menuItemClass}[${context.names.menuItemKind}="check"]`;
 
         const onClick = (domEvent: Event): void => {
@@ -47,6 +47,7 @@ export class DataGridChooserEngine {
         // follows a dragged column too.
         this.observer = context.observeComponents(context.root, RootSelector, {
             childList: true,
+            addedOnly: true,
             attributeFilter: [context.names.tableHidden, "style"],
             relevant: mutation => mutation.type === "attributes"
                 ? mutation.target instanceof Element && mutation.target.matches(RootSelector)

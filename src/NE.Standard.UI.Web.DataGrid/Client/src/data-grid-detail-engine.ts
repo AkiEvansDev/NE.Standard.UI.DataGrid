@@ -2,7 +2,7 @@
 // when the grid says so, by a click or Enter on the row. The template is drawn when opened and removed when closed, so only shown details
 // exist. An open detail is a cell spanning its row, a line of its own in the core's cell cursor.
 
-import type { ComponentStates, DomNames, DomRegistry, ItemRows, ObserveSize, OwnDescendants, PluginEngineContext } from "ne-standard-ui";
+import type { ComponentStates, DomNames, DomRegistry, ItemRows, ObserveSize, PluginEngineContext } from "ne-standard-ui";
 import { componentIdOf, gridOf, isOwnRow, nameByRow, RootSelector, rowSelector } from "./data-grid-dom.ts";
 import { ClientNames, DetailColumnKey, GridAttributes, GridClasses } from "./data-grid-names.ts";
 
@@ -26,7 +26,7 @@ export class DataGridDetailEngine {
     private readonly rows: ItemRows;
     private readonly states: ComponentStates;
     private readonly names: DomNames;
-    private readonly ownDescendants: OwnDescendants;
+    private readonly ownDescendants: DomRegistry["ownDescendants"];
     private readonly observeSize: ObserveSize | undefined;
     private readonly dom: DomRegistry;
     private readonly rowSelector: string;
@@ -45,7 +45,7 @@ export class DataGridDetailEngine {
         this.rows = context.rows;
         this.states = context.states;
         this.names = context.names;
-        this.ownDescendants = context.ownDescendants;
+        this.ownDescendants = context.dom.ownDescendants.bind(context.dom);
         this.observeSize = typeof context.observeSize === "function" ? context.observeSize : undefined;
         this.dom = context.dom;
         this.rowSelector = rowSelector(context.names);

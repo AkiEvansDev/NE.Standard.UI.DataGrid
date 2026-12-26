@@ -18,6 +18,6 @@ WebStartupBuilder.Configure<DataGridWebStartup, DataGridAppStartup>(builder.Serv
 
 WebApplication app = builder.Build();
 
-await app.MapStandardUIWebAsync().ConfigureAwait(false);
+app.MapStandardUIWeb();
 
 await app.RunAsync().ConfigureAwait(false);

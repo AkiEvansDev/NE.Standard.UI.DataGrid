@@ -5,6 +5,7 @@ using NE.Standard.UI.Abstractions.Items;
 using NE.Standard.UI.DataGrid;
 using NE.Standard.UI.Primitives.Localization;
 using NE.Standard.UI.Primitives.Text;
+using NE.Standard.UI.Shell.Localization;
 using NE.Standard.UI.Web.Abstractions.Theming;
 
 namespace NE.Standard.UI.Web.DataGrid;
@@ -83,7 +84,7 @@ public static class DataGridCellFormatter
         if (!TryToNumber(value, exactDigits, out var exact, out var real))
             return null;
 
-        WebNumberCulturePack pack = kind == UIDataGridColumnKind.Money && !string.IsNullOrEmpty(currency) ? packs.Money(currency) : packs.Number;
+        UINumberCulturePack pack = kind == UIDataGridColumnKind.Money && !string.IsNullOrEmpty(currency) ? packs.Money(currency) : packs.Number;
 
         return exact is decimal number ? WebNumberFormat.Format(number, format, pack) : WebNumberFormat.Format(real, format, pack);
     }

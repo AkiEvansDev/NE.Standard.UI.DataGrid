@@ -143,13 +143,19 @@ function createGrid(draw: (variant: string) => FakeElement, answers = new CellEd
                 grid.focus();
             }
         },
+        dom: {
+            ownDescendants: (owner: FakeElement, selector: string, boundarySelector: string) => [...owner.querySelectorAll(selector)].filter(element => element.closest(boundarySelector) === owner)
+        },
         names,
         icons: { apply: (element: FakeElement, glyph: unknown) => element.attributes.set("data-glyph", String(glyph)) },
         strings: { write: (element: FakeElement, attribute: string | null, key: string) => element.attributes.set(attribute ?? "data-words", key) },
         validation: { refuses: (field: FakeElement) => field instanceof FakeInput && refused(field.value) },
         // The core's reading: Safari's Enter that ends a composition carries the key code alone.
-        shortcuts: { isComposing: (event: { isComposing: boolean; keyCode?: number }) => event.isComposing || event.keyCode === 229 },
-        ownDescendants: (owner: FakeElement, selector: string, boundarySelector: string) => [...owner.querySelectorAll(selector)].filter(element => element.closest(boundarySelector) === owner),
+        shortcuts: {
+            isComposing: (event: { isComposing: boolean; keyCode?: number }) => event.isComposing || event.keyCode === 229,
+            isPlainKey: (event: { isComposing: boolean; keyCode?: number; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean; shiftKey?: boolean }, allow?: { shift?: boolean; alt?: boolean }) =>
+                !(event.isComposing || event.keyCode === 229) && !event.ctrlKey && !event.metaKey && (allow?.alt === true || !event.altKey) && (allow?.shift === true || !event.shiftKey)
+        },
         observeComponents: (_root: FakeElement, selector: string, init: { removed?: () => void }, handler: (components: Iterable<FakeElement>) => void) => {
             const previous = observers.get(selector);
             observers.set(selector, components => {

@@ -4,58 +4,29 @@ import { DataGridEngine } from "./data-grid-engine.ts";
 import { CellOperationKind, GridEvents } from "./data-grid-names.ts";
 import { frameworkApi } from "./framework-api.ts";
 
+const DataGridComponentTypes: readonly string[] = ["datagrid.grid", "datagrid.cell", "datagrid.filter"];
+
 const api = frameworkApi();
-const cellEditAnswers = new CellEditAnswers();
-const engines = new Map<ParentNode, DataGridEngine>();
-
-function engineFor(element: Element): DataGridEngine | undefined {
-    for (let current: Element | null = element; current !== null; current = current.parentElement) {
-        const direct = engines.get(current);
-
-        if (direct !== undefined)
-            return direct;
-    }
-
-    const rootNode = typeof element.getRootNode === "function" ? element.getRootNode() : null;
-
-    if (rootNode !== null) {
-        const rooted = engines.get(rootNode as ParentNode);
-
-        if (rooted !== undefined)
-            return rooted;
-    }
-
-    return engines.get(element.ownerDocument ?? document);
-}
 
 // All three are raised after a field's, the query element's or the host's `change`; the command waits for that value to reach the server first.
 // A query and a selection are the grid's own: a grid in a detail template that hears neither runs nothing of the outer grid's.
 api.registerEvent(GridEvents.queryChange, { settlesValue: true, ownTarget: true });
-// A committed editor stands over its cell until this command's answer has written the cell.
-api.registerEvent(GridEvents.cellEdit, {
-    settlesValue: true,
-    started: context => cellEditAnswers.start(context.domEvent),
-    completed: context => cellEditAnswers.finish(context.domEvent)
-});
+api.registerEvent(GridEvents.cellEdit, { settlesValue: true });
 api.registerEvent(GridEvents.selectionChange, { settlesValue: true, ownTarget: true });
 
 api.registerEngine(context => {
+    const cellEditAnswers = new CellEditAnswers();
     const instance = new DataGridEngine(context, cellEditAnswers);
 
-    engines.set(context.root, instance);
+    // A committed editor stands over its cell until this command's answer has written the cell.
+    context.events.onStarted(GridEvents.cellEdit, event => cellEditAnswers.start(event.domEvent));
+    context.events.onCompleted(GridEvents.cellEdit, event => cellEditAnswers.finish(event.domEvent));
 
-    return {
-        dispose: () => {
-            if (engines.get(context.root) === instance)
-                engines.delete(context.root);
+    // A typed cell's value, on a row the client builds or a value it patches: formatted by the attributes the renderer left on the cell.
+    context.domOperations.register({
+        kind: CellOperationKind,
+        handler: op => instance.applyCellValue(op.target, op.value)
+    });
 
-            instance.dispose();
-        }
-    };
-});
-
-// A typed cell's value, on a row the client builds or a value it patches: formatted by the attributes the renderer left on the cell.
-api.registerDomOperation({
-    kind: CellOperationKind,
-    handler: context => engineFor(context.target)?.applyCellValue(context.target, context.value)
-});
+    return instance;
+}, { componentTypes: DataGridComponentTypes });

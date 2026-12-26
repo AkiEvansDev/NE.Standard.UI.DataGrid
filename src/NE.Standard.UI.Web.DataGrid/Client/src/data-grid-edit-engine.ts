@@ -86,7 +86,8 @@ export class DataGridEditEngine {
     private readonly strings: ClientStrings | undefined;
     private readonly validation: FieldValidation;
     private readonly shortcuts: ShortcutWords;
-    private readonly ownDescendants: PluginEngineContext["ownDescendants"];
+    private readonly popups: PluginEngineContext["popups"] | undefined;
+    private readonly ownDescendants: PluginEngineContext["dom"]["ownDescendants"];
     private readonly rowSelector: string;
     private readonly answers: CellEditAnswers;
     private readonly handleWindowChange = (domEvent: Event): void => this.holdWindowChange(domEvent);
@@ -118,7 +119,8 @@ export class DataGridEditEngine {
         this.strings = context.strings;
         this.validation = context.validation;
         this.shortcuts = context.shortcuts;
-        this.ownDescendants = context.ownDescendants;
+        this.popups = context.popups;
+        this.ownDescendants = context.dom.ownDescendants.bind(context.dom);
         this.rowSelector = rowSelector(context.names);
 
         for (const grid of root.querySelectorAll<HTMLElement>(RootSelector))
@@ -179,7 +181,7 @@ export class DataGridEditEngine {
 
         // An editor whose row was redrawn reopens on the new row's cell with the draft put back, rather than losing the edit; a row
         // drawn while editing is off gives its double click back too. A grid that left the page takes its open editor with it.
-        const rowObserver = context.observeComponents(root, RootSelector, { childList: true, relevant: mutation => this.open.size > 0 || outsideHostOrAddsGrid(mutation, context.names), removed: () => this.prune() }, grids => {
+        const rowObserver = context.observeComponents(root, RootSelector, { childList: true, addedOnly: true, relevant: mutation => this.open.size > 0 || outsideHostOrAddsGrid(mutation, context.names), removed: () => this.prune() }, grids => {
             for (const grid of grids) {
                 this.followRow(grid);
                 this.syncClaims(grid);
@@ -812,15 +814,23 @@ export class DataGridEditEngine {
             return;
 
         // A popup the field opened owns Enter and Escape until it closes (own-control.ts in the core), open by its opener's word,
-        // not its box, which a closing list keeps as it fades. A list holds no stops of its own, so Tab stays the grid's.
+        // an owned popup holding the target, or a laid-out listbox; Enter in a multi-line textarea inserts a line break.
         const popup = domEvent.target.closest(this.names.popupSelector);
         const opener = state.editor.querySelector("[aria-expanded='true']");
+        const openList = state.editor.querySelector("[role='listbox']");
+        const heldByPopup = (popup !== null && state.editor.contains(popup))
+            || this.popups?.isHolding?.(domEvent.target) === true
+            || opener !== null
+            || (openList !== null && openList.getClientRects().length > 0);
 
-        if (((popup !== null && state.editor.contains(popup)) || opener !== null) && !(domEvent.key === "Tab" && isList(popup, opener)))
+        if (heldByPopup && !(domEvent.key === "Tab" && isList(popup, opener)))
             return;
 
         switch (domEvent.key) {
             case "Enter":
+                if (!this.shortcuts.isPlainKey(domEvent) || domEvent.target instanceof HTMLTextAreaElement)
+                    return;
+
                 domEvent.preventDefault();
                 // Enter on a checkbox editor that has not been toggled yet flips it and commits in one step, as Enter on a selection checkbox does.
                 if (state.field instanceof HTMLInputElement && state.field.type === "checkbox" && !state.changed)
@@ -829,10 +839,16 @@ export class DataGridEditEngine {
                 this.commitEditor(grid, state);
                 break;
             case "Escape":
+                if (!this.shortcuts.isPlainKey(domEvent))
+                    return;
+
                 domEvent.preventDefault();
                 this.closeEditor(grid, state, false);
                 break;
             case "Tab": {
+                if (!this.shortcuts.isPlainKey(domEvent, { shift: true }))
+                    return;
+
                 const next = this.siblingCell(grid, state.cell, domEvent.shiftKey ? -1 : 1);
 
                 if (next === null)

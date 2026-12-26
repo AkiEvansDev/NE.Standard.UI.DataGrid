@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using NE.Standard.UI.Abstractions.Binding.Addresses;
 using NE.Standard.UI.Abstractions.Identity;
 using NE.Standard.UI.Authoring.Components;
@@ -40,21 +39,32 @@ public sealed class DataGridFilterRenderer : WebComponentRendererBase
         _ = root.Attribute(DataGridComponentRenderer.FilterKindAttribute, DataGridCellRenderer.KindName(kind ?? UIDataGridColumnKind.Text));
 
         // A container's chrome, as the core's containers draw theirs: the filter carries the blocks, so what it is given shows.
-        ContainerStyleRenderer.RenderContainerStyle(context, root);
+        ContainerStyleRenderer.RenderContainerStyle(context, root, includeOverflow: false);
 
         if (!string.IsNullOrEmpty(title))
         {
-            var titleId = $"ui-data-grid-filter-title-{context.Node.ComponentId.Value.ToString(CultureInfo.InvariantCulture)}";
-
             _ = root.Attribute("role", "group");
-            _ = root.Attribute("aria-labelledby", titleId);
-            _ = root.Element("span", span =>
+
+            if (ComponentPartId(context, "caption") is string titleId)
             {
-                _ = span.Class(TitleClassName);
-                _ = span.Attribute("id", titleId);
-                // Marked with the author's key, not the words the render already translated it to, so a language switch finds it.
-                _ = WriteRenderWord(context, span, null, DataGridFilterComponent.TitleProperty);
-            });
+                _ = root.Attribute("aria-labelledby", titleId);
+                _ = root.Element("span", span =>
+                {
+                    _ = span.Class(TitleClassName);
+                    _ = span.Attribute("id", titleId);
+                    // Marked with the author's key, not the words the render already translated it to, so a language switch finds it.
+                    _ = WriteRenderWord(context, span, null, DataGridFilterComponent.TitleProperty);
+                });
+            }
+            else
+            {
+                _ = WriteRenderWord(context, root, "aria-label", DataGridFilterComponent.TitleProperty);
+                _ = root.Element("span", span =>
+                {
+                    _ = span.Class(TitleClassName);
+                    _ = WriteRenderWord(context, span, null, DataGridFilterComponent.TitleProperty);
+                });
+            }
         }
 
         IReadOnlyList<UIComponentId> children = context.ViewResolution.View.Graph.GetChildren(context.Node.ComponentId);

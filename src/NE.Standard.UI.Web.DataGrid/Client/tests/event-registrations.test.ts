@@ -20,14 +20,13 @@ Object.defineProperty(globalThis, "window", {
     configurable: true,
     value: {
         NEStandardUI: {
-            contractVersion: 4,
+            contractVersion: 5,
             registerEvent: (name: string, registration: EventRegistration = {}) => registered.set(name, registration),
             registerConverter: () => undefined,
             registerDomOperation: () => undefined,
             registerEffect: () => undefined,
             registerValueReader: () => undefined,
             registerCollectionSink: () => undefined,
-            registerStrings: () => undefined,
             registerEngine: () => undefined
         }
     }

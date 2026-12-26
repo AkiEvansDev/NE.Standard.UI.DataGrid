@@ -27,6 +27,7 @@ export class DataGridSortEngine {
         // The grids a navigation brings, and a query the server pushed: the attribute lives on an element inside the root.
         this.observer = context.observeComponents(root, RootSelector, {
             childList: true,
+            addedOnly: true,
             attributeFilter: [context.names.itemsQuery],
             relevant: mutation => outsideHostOrAddsGrid(mutation, context.names)
         }, grids => this.syncAll(grids));

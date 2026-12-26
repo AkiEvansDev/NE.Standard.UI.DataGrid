@@ -155,7 +155,9 @@ function createFilteredGrid(from: NumberField, to: NumberField, query: readonly 
         numbers: { parseInvariant: readNumber },
         states: { isInert: () => false, setDisabled: () => undefined },
         names: { componentId: "data-ui-id", itemsQuery: "data-ui-items-query", valueKind: "data-ui-value-kind", itemsQueryKind: "items-query" },
-        ownDescendants: (owner: FakeElement, selector: string, boundarySelector: string) => [...owner.querySelectorAll(selector)].filter(element => element.closest(boundarySelector) === owner),
+        dom: {
+            ownDescendants: (owner: FakeElement, selector: string, boundarySelector: string) => [...owner.querySelectorAll(selector)].filter(element => element.closest(boundarySelector) === owner)
+        },
         observeComponents: () => null
     };
 
@@ -242,7 +244,9 @@ test("the built-in search box writes query.search without adding a property term
         numbers: { parseInvariant: readNumber },
         states: { isInert: () => false, setDisabled: () => undefined },
         names: { componentId: "data-ui-id", itemsQuery: "data-ui-items-query", valueKind: "data-ui-value-kind", itemsQueryKind: "items-query" },
-        ownDescendants: (owner: FakeElement, selector: string, boundarySelector: string) => [...owner.querySelectorAll(selector)].filter(element => element.closest(boundarySelector) === owner),
+        dom: {
+            ownDescendants: (owner: FakeElement, selector: string, boundarySelector: string) => [...owner.querySelectorAll(selector)].filter(element => element.closest(boundarySelector) === owner)
+        },
         observeComponents: () => null
     };
 

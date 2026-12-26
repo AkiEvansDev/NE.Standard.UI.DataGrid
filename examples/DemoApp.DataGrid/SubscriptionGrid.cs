@@ -62,7 +62,7 @@ internal static class SubscriptionGrid
             .AddColumn("grid-demo.column.usage", new ProgressComponent()
                 .BindValue<Subscription>(s => s.Usage, UIBindingScope.Relative)
                 .SetShowValue(true)
-                .SetValueUnit("%"),
+                .SetUnit("%"),
                 nameof(Subscription.Usage), usage
             )
             .AddNumberColumn<Subscription>("grid-demo.column.servers", s => s.Seats, "N0", UIGridUnit.Absolute(130), editable: true, filterable: band, aggregate: Sum(totals), icon: UIGlyphs.Storage, configureEditor: static editor => editor.SetAllowDecimals(false).SetMin(SubscriptionRecord.MinSeats).SetMax(SubscriptionRecord.MaxSeats))
@@ -115,7 +115,7 @@ internal static class SubscriptionGrid
             .AddChild(new ProgressComponent()
                 .BindValue<Subscription>(s => s.Usage, UIBindingScope.Relative)
                 .SetShowValue(true)
-                .SetValueUnit("%")
+                .SetUnit("%")
                 .SetWidth(UILayoutLength.Absolute(240))
                 .SetMaxWidth(UILayoutLength.Fill())
             );

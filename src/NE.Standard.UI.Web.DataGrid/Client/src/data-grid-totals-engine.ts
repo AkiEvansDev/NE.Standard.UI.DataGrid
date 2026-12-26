@@ -53,6 +53,7 @@ export class DataGridTotalsEngine {
             RootSelector,
             {
                 childList: true,
+                addedOnly: true,
                 attributeFilter: ["class", RawValueAttribute, context.names.itemsVersion, context.names.windowAggregates, context.names.tableHidden],
                 relevant: mutation => isRelevantTotalsMutation(mutation, context.names)
             },

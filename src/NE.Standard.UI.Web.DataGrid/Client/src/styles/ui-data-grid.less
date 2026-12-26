@@ -137,6 +137,9 @@
 // The search bar and the pager stand outside the table's framed, scrolling box; the totals footer stays inside and scrolls with the tracks.
 // The band itself wears the search field's box, with the Filters and Columns flyout buttons sitting inside its trailing end.
 .ui-data-grid__band {
+    --ui-table-columns: initial;
+    --ui-table-sized-columns: initial;
+
     display: flex;
     align-items: center;
     gap: @ui-space-1;
@@ -186,8 +189,8 @@
 
 // Trailing action buttons inside the search bar (`UIButtonVariant.Ghost`, `UISize.Small`), square when alone and widened when the filter count shows.
 .ui-data-grid__band-button {
-    min-width: @ui-button-height-sm;
-    min-height: @ui-button-height-sm;
+    min-width: @ui-control-height-sm;
+    min-height: @ui-control-height-sm;
     gap: @ui-space-1;
     padding: 0.125rem;
     color: @ui-text-muted;
@@ -322,6 +325,9 @@
 
 // The framework's pager under the table and outside its frame, at the grid's end: a row of buttons on the page, as the band is.
 .ui-data-grid > .ui-pager {
+    --ui-table-columns: initial;
+    --ui-table-sized-columns: initial;
+
     justify-content: flex-end;
     padding-top: @ui-space-2;
 }
@@ -370,7 +376,7 @@
     // field's half-leading, so the title's words stay where they were instead of dropping to the middle of the row.
     .ui-data-grid__cell--editing[data-ui-grid-two-line] + .ui-data-grid__editor > .ui-input--ghost {
         align-self: flex-start;
-        margin-block-start: calc(@ui-space-2 + (1lh - @ui-button-height-sm) / 2);
+        margin-block-start: calc(@ui-space-2 + (1lh - @ui-control-height-sm) / 2);
     }
 
     // A checkbox takes its own width, so the cell's alignment stands it where the word stood.
@@ -422,9 +428,9 @@
 .ui-data-grid-field-box() {
     position: absolute;
     inset-inline: calc(@ui-space-3 - @ui-space-2 - var(--ui-border-width, 1px));
-    top: var(--ui-data-grid-field-top, calc(50% - @ui-button-height-sm / 2));
+    top: var(--ui-data-grid-field-top, calc(50% - @ui-control-height-sm / 2));
     bottom: var(--ui-data-grid-field-top, auto);
-    height: var(--ui-data-grid-field-height, @ui-button-height-sm);
+    height: var(--ui-data-grid-field-height, @ui-control-height-sm);
     border: var(--ui-border-width, 1px) solid transparent;
     border-radius: var(--ui-radius-input);
     corner-shape: @ui-corner-shape;
@@ -440,7 +446,7 @@
     // The edit engine marks the cell while its text shows a description. Rejected: the field's box on the first line with the
     // description lowered under it, a gap between a text's lines for an editor's sake.
     .ui-data-grid__cell--editable[data-ui-grid-two-line] {
-        --ui-data-grid-field-top: calc(@ui-space-2 + (1lh - @ui-button-height-sm) / 2);
+        --ui-data-grid-field-top: calc(@ui-space-2 + (1lh - @ui-control-height-sm) / 2);
         --ui-data-grid-field-height: auto;
     }
 
@@ -450,7 +456,7 @@
 
     // An empty typed cell keeps a compact one-line slot at the column's aligned edge so its hover wash still has a value box to hug.
     .ui-data-grid__cell--editable > .ui-data-grid-cell:empty {
-        .ui-responsive-property(min-width, --ui-min-width, @ui-button-height-sm);
+        .ui-responsive-property(min-width, --ui-min-width, @ui-control-height-sm);
         .ui-responsive-property(min-height, --ui-min-height, 1lh);
     }
 
@@ -478,8 +484,8 @@
         // resting pixel; a cell already wearing a validation verdict frame fills that frame instead so two boxes never nest.
         .ui-data-grid__cell--editable:not([data-ui-grid-verdict])::before {
             position-anchor: --ui-data-grid-value;
-            top: min(calc(anchor(center) - @ui-button-height-sm / 2), calc(anchor(top) - 0.125rem));
-            bottom: min(calc(anchor(center) - @ui-button-height-sm / 2), calc(anchor(bottom) - 0.125rem));
+            top: min(calc(anchor(center) - @ui-control-height-sm / 2), calc(anchor(top) - 0.125rem));
+            bottom: min(calc(anchor(center) - @ui-control-height-sm / 2), calc(anchor(bottom) - 0.125rem));
             left: calc(anchor(left) - @ui-space-2 - var(--ui-border-width, 1px));
             right: calc(anchor(right) - @ui-space-2 - var(--ui-border-width, 1px));
             height: auto;
@@ -568,7 +574,7 @@
 
     // Square and unpadded: a small button's side padding leaves the chevron no width in a 36px column.
     .ui-data-grid__cell--detail .ui-button {
-        min-width: @ui-button-height-sm;
+        min-width: @ui-control-height-sm;
         padding: 0;
     }
 

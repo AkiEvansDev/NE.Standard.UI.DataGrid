@@ -9,6 +9,7 @@ using NE.Standard.UI.Compiled.Views;
 using NE.Standard.UI.Components.BuiltIns.Items;
 using NE.Standard.UI.DataGrid;
 using NE.Standard.UI.Primitives.Constants;
+using NE.Standard.UI.Primitives.Json;
 using NE.Standard.UI.Primitives.Localization;
 using NE.Standard.UI.Primitives.Styling;
 using NE.Standard.UI.Web.Abstractions.Html;
@@ -121,7 +122,7 @@ public class DataGridComponentRenderer : TableComponentRenderer
         }
 
         if (rules is not null)
-            _ = root.Attribute(RulesAttribute, JsonSerializer.Serialize(rules, WebWireJson.Options));
+            _ = root.Attribute(RulesAttribute, JsonSerializer.Serialize(rules, UIWireJson.Options));
     }
 
     /// <summary>An editable column's editor, by its component, and the row property it writes.</summary>
@@ -218,21 +219,16 @@ public class DataGridComponentRenderer : TableComponentRenderer
     private static void RenderBandFlyout(WebRenderContext context, IHtmlElementBuilder band, string icon, string wordKey, bool counted, string panelClassName, Action<IHtmlElementBuilder> renderPanel)
         => FlyoutRenderer.RenderFlyout(band, UIPopupPlacement.BottomEnd, sheetOnPhone: true, anchor =>
         {
-            _ = anchor.Element("button", button =>
-            {
-                _ = button.Class(WebClassNames.Button);
-                _ = button.Class(WebClassNames.ButtonVariant(UIButtonVariant.Ghost));
-                _ = button.Class(WebClassNames.ButtonSize(UISize.Small));
-                _ = button.Class(BandButtonClassName);
-                _ = button.Attribute("type", "button");
-                WebWords.Write(context, button, "aria-label", wordKey);
-                WebWords.Write(context, button, WebAttributes.Tooltip, wordKey);
-                IconValueRenderer.RenderIcon(button, icon);
-
-                // The count of the filters in use, the framework's bare count badge, which the engine writes and hides at none.
-                if (counted)
-                    BadgeRenderer.RenderCountBadge(button, UIBadgeVariant.Primary, configure: count => count.Class(FiltersCountClassName).Attribute("hidden"));
-            });
+            ButtonRendererBase.RenderGhostIconButton(
+                context,
+                anchor,
+                wordKey,
+                BandButtonClassName,
+                icon,
+                iconOnly: !counted,
+                configure: counted
+                    ? static button => BadgeRenderer.RenderCountBadge(button, UIBadgeVariant.Primary, configure: static count => count.Class(FiltersCountClassName).Attribute("hidden"))
+                    : null);
         }, content =>
         {
             if (!counted)

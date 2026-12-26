@@ -40,8 +40,8 @@ function createGrid(): { grid: FakeElement; host: FakeElement; sync: () => void;
     new DataGridSelectionEngine(real<PluginEngineContext>({
         root,
         names,
-        propertyPatchEngine: {
-            addValueChangeHandler: (handler: (change: PropertyValueChange) => void) => {
+        properties: {
+            onChange: (handler: (change: PropertyValueChange) => void) => {
                 onPush = handler;
             }
         },
@@ -82,7 +82,7 @@ test("a grid mounted after engine construction adopts via childList and fires se
     new DataGridSelectionEngine(real<PluginEngineContext>({
         root,
         names,
-        propertyPatchEngine: { addValueChangeHandler: () => undefined },
+        properties: { onChange: () => () => undefined },
         observeComponents: (_root: FakeElement, _selector: string, options: { childList?: boolean }, callback: (grids: Iterable<FakeElement>) => void) => {
             observedOptions = options;
             observe = callback;
@@ -109,4 +109,62 @@ test("a grid mounted after engine construction adopts via childList and fires se
     lateHost.setAttribute(names.selectedKeys, "[\"row-1\"]");
     observe!([lateGrid]);
     assert.equal(events, 1);
+});
+
+test("DataGridSelectionEngine enables addedOnly, ignores internal band/row childList and inner select attributes, and adopts nested detail grids", () => {
+    const root = new FakeElement();
+    let capturedInit: { readonly addedOnly?: boolean; readonly relevant?: (mutation: MutationRecord) => boolean } | null = null;
+    let observe: ((grids: Iterable<FakeElement>) => void) | null = null;
+
+    fakeDocument.body.replaceChildren(root);
+
+    const host = FakeElement.of("", { [names.itemsHost]: "", [names.selectedKeys]: "[]" });
+    const bandSelect = FakeElement.of("ui-select", { [names.selectedKey]: "all" });
+    const band = FakeElement.of("ui-data-grid__band").append(bandSelect);
+    const grid = FakeElement.of("ui-data-grid").append(band, FakeElement.of(names.tableScrollClass).append(host));
+    root.append(grid);
+
+    new DataGridSelectionEngine(real<PluginEngineContext>({
+        root,
+        names,
+        properties: { onChange: () => () => undefined },
+        observeComponents: (_root: FakeElement, _selector: string, options: { readonly addedOnly?: boolean; readonly relevant?: (mutation: MutationRecord) => boolean }, callback: (grids: Iterable<FakeElement>) => void) => {
+            capturedInit = options;
+            observe = callback;
+            return null;
+        }
+    }));
+
+    const init = capturedInit as { readonly addedOnly?: boolean; readonly relevant?: (mutation: MutationRecord) => boolean } | null;
+    assert.ok(init !== null);
+    assert.equal(init.addedOnly, true);
+    assert.ok(typeof init.relevant === "function");
+
+    // Internal row/band childList edits without a nested grid and inner select attribute edits are ignored.
+    assert.equal(init.relevant({ type: "childList", target: real(host), addedNodes: real([FakeElement.of("ui-table__row")]) } as unknown as MutationRecord), false);
+    assert.equal(init.relevant({ type: "childList", target: real(band), addedNodes: real([]) } as unknown as MutationRecord), false);
+    assert.equal(init.relevant({ type: "attributes", target: real(bandSelect) } as unknown as MutationRecord), false);
+
+    // Own host and own root selection attributes are accepted.
+    assert.equal(init.relevant({ type: "attributes", target: real(host) } as unknown as MutationRecord), true);
+    assert.equal(init.relevant({ type: "attributes", target: real(grid) } as unknown as MutationRecord), true);
+
+    // Nested grid mounted inside an outer grid detail cell is accepted and adopted so its first click fires selection-change.
+    const nestedHost = FakeElement.of("", { [names.itemsHost]: "", [names.selectedKeys]: "[]" });
+    const nestedGrid = FakeElement.of("ui-data-grid").append(FakeElement.of(names.tableScrollClass).append(nestedHost));
+    const detailCell = FakeElement.of("ui-data-grid__detail").append(nestedGrid);
+    host.append(detailCell);
+
+    let nestedEvents = 0;
+    nestedGrid.addEventListener(GridEvents.selectionChange, () => {
+        nestedEvents++;
+    });
+
+    assert.equal(init.relevant({ type: "childList", target: real(host), addedNodes: real([detailCell]) } as unknown as MutationRecord), true);
+    observe!([grid]);
+    assert.equal(nestedEvents, 0);
+
+    nestedHost.setAttribute(names.selectedKeys, "[\"child-1\"]");
+    observe!([nestedGrid]);
+    assert.equal(nestedEvents, 1);
 });

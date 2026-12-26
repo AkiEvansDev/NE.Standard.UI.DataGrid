@@ -58,7 +58,8 @@ function createGrid(): { first: FakeElement; second: FakeElement; drawn: FakeEle
         root,
         dom: {
             ensureId: (element: FakeElement, prefix: string) => (element.id ||= `${prefix}${++nextId}`),
-            invalidate: (scope?: FakeElement) => invalidated.push(scope)
+            invalidate: (scope?: FakeElement) => invalidated.push(scope),
+            ownDescendants: (owner: FakeElement, selector: string, boundarySelector: string) => [...owner.querySelectorAll(selector)].filter(element => element.closest(boundarySelector) === owner)
         },
         rows: {
             renderVariant: () => {
@@ -75,7 +76,6 @@ function createGrid(): { first: FakeElement; second: FakeElement; drawn: FakeEle
         },
         names,
         states: { isInert: () => false },
-        ownDescendants: (owner: FakeElement, selector: string, boundarySelector: string) => [...owner.querySelectorAll(selector)].filter(element => element.closest(boundarySelector) === owner),
         observeComponents: () => null
     };
 
@@ -240,11 +240,14 @@ test("a row's chevron is named by its words and the row's header cell, not \"Det
 
     new DataGridDetailEngine(real<PluginEngineContext>({
         root,
-        dom: { ensureId: (element: FakeElement, prefix: string) => (element.id ||= `${prefix}${++nextId}`), invalidate: () => undefined },
+        dom: {
+            ensureId: (element: FakeElement, prefix: string) => (element.id ||= `${prefix}${++nextId}`),
+            invalidate: () => undefined,
+            ownDescendants: (owner: FakeElement, selector: string, boundarySelector: string) => [...owner.querySelectorAll(selector)].filter(element => element.closest(boundarySelector) === owner)
+        },
         rows: {},
         names,
         states: { isInert: () => false },
-        ownDescendants: (owner: FakeElement, selector: string, boundarySelector: string) => [...owner.querySelectorAll(selector)].filter(element => element.closest(boundarySelector) === owner),
         observeComponents: () => null
     }));
 
@@ -268,7 +271,11 @@ test("an inert grid ignores clicks, chevron presses and Enter detail toggles", (
     let nextId = 0;
     new DataGridDetailEngine(real<PluginEngineContext>({
         root,
-        dom: { ensureId: (element: FakeElement, prefix: string) => (element.id ||= `${prefix}${++nextId}`), invalidate: () => undefined },
+        dom: {
+            ensureId: (element: FakeElement, prefix: string) => (element.id ||= `${prefix}${++nextId}`),
+            invalidate: () => undefined,
+            ownDescendants: (owner: FakeElement, selector: string, boundarySelector: string) => [...owner.querySelectorAll(selector)].filter(element => element.closest(boundarySelector) === owner)
+        },
         rows: {
             renderVariant: () => new FakeElement(),
             isKeyTarget: () => true,
@@ -277,7 +284,6 @@ test("an inert grid ignores clicks, chevron presses and Enter detail toggles", (
         },
         names,
         states: { isInert: () => inert },
-        ownDescendants: (owner: FakeElement, selector: string, boundarySelector: string) => [...owner.querySelectorAll(selector)].filter(element => element.closest(boundarySelector) === owner),
         observeComponents: () => null
     }));
 
@@ -312,7 +318,11 @@ test("an open detail records the narrower visible viewport width of scroll and h
     let nextId = 0;
     const engine = new DataGridDetailEngine(real<PluginEngineContext>({
         root,
-        dom: { ensureId: (element: FakeElement, prefix: string) => (element.id ||= `${prefix}${++nextId}`), invalidate: () => undefined },
+        dom: {
+            ensureId: (element: FakeElement, prefix: string) => (element.id ||= `${prefix}${++nextId}`),
+            invalidate: () => undefined,
+            ownDescendants: (owner: FakeElement, selector: string, boundarySelector: string) => [...owner.querySelectorAll(selector)].filter(element => element.closest(boundarySelector) === owner)
+        },
         rows: {
             renderVariant: () => new FakeElement(),
             isKeyTarget: () => true,
@@ -321,7 +331,6 @@ test("an open detail records the narrower visible viewport width of scroll and h
         },
         names,
         states: { isInert: () => false },
-        ownDescendants: (owner: FakeElement, selector: string, boundarySelector: string) => [...owner.querySelectorAll(selector)].filter(element => element.closest(boundarySelector) === owner),
         observeComponents: () => null,
         observeSize: (element: FakeElement, callback: () => void) => {
             callbacks.set(element, callback);

@@ -26,7 +26,7 @@ export class DataGridFilterEngine {
     private readonly properties: PropertyWriting;
     private readonly states: ComponentStates;
     private readonly names: DomNames;
-    private readonly ownDescendants: PluginEngineContext["ownDescendants"];
+    private readonly ownDescendants: PluginEngineContext["dom"]["ownDescendants"];
     // The framework's reading of the invariant text a number field sends and a term's value travels in.
     private readonly readNumber: NumberReader;
     // A part's one field: the framework component standing in it.
@@ -45,13 +45,14 @@ export class DataGridFilterEngine {
         this.properties = context.properties;
         this.states = context.states;
         this.names = context.names;
-        this.ownDescendants = context.ownDescendants;
+        this.ownDescendants = context.dom.ownDescendants.bind(context.dom);
         this.readNumber = context.numbers.parseInvariant;
         this.fieldSelector = `[${context.names.componentId}]`;
 
         this.fillAll(root.querySelectorAll<HTMLElement>(RootSelector));
         this.observer = context.observeComponents(root, RootSelector, {
             childList: true,
+            addedOnly: true,
             attributeFilter: [context.names.itemsQuery],
             relevant: mutation => outsideHostOrAddsGrid(mutation, context.names)
         }, grids => this.fillAll(grids));

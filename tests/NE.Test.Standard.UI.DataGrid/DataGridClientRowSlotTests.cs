@@ -7,6 +7,7 @@ using NE.Standard.UI.Abstractions.Styling;
 using NE.Standard.UI.Application;
 using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Authoring.Views;
+using NE.Standard.UI.Client;
 using NE.Standard.UI.Components.BuiltIns.Contents;
 using NE.Standard.UI.Components.BuiltIns.Layouts;
 using NE.Standard.UI.Controllers;
@@ -32,10 +33,10 @@ public sealed partial class DataGridClientRowSlotTests
         );
         UITestPage page = await app.OpenAsync(Route, cancellationToken: TestContext.Current.CancellationToken);
 
-        UITestRow row = page.Component("orders").Row("o1");
+        UIClientRow row = page.Component("orders").Row("o1");
 
         // Editable column's visible cell wins cleanly without colliding with edit:Title or collapsed detail.
-        UITestComponent titleCell = row.ComponentBoundTo<OrderRow>(static x => x.Title);
+        UIClientComponent titleCell = row.ComponentBoundTo<OrderRow>(static x => x.Title);
         Assert.Equal("Alpha", titleCell.Title);
 
         // Tier-gated column is visible at Xxl and excluded below Xl.
@@ -49,7 +50,7 @@ public sealed partial class DataGridClientRowSlotTests
 
         Assert.NotNull(row.Slot("column:Secret"));
         Assert.NotNull(row.Slot("edit:Title"));
-        UITestComponent? detailSlot = row.Slot(DataGridComponent.DetailTemplateKey);
+        UIClientComponent? detailSlot = row.Slot(DataGridComponent.DetailTemplateKey);
         Assert.NotNull(detailSlot);
         Assert.Equal("Alpha", detailSlot.Component("detail-note").Title);
     }
