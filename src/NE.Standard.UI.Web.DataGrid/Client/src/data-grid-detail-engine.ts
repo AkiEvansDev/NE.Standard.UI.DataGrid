@@ -51,7 +51,11 @@ export class DataGridDetailEngine {
         this.rowSelector = rowSelector(context.names);
 
         this.markChevrons(root.querySelectorAll<HTMLElement>(`${RootSelector} ${ChevronSelector}`));
-        this.observer = context.observeComponents(root, `${RootSelector} ${ChevronSelector}`, { childList: true, addedOnly: true }, chevrons => this.markChevrons(chevrons));
+        this.observer = context.observeComponents(root, `${RootSelector} ${ChevronSelector}`, {
+            childList: true,
+            addedOnly: true,
+            removed: () => this.prune()
+        }, chevrons => this.markChevrons(chevrons));
 
         // Enter on the cursor's cell, which the core offers before it acts (`names.cellKey`): left to the row, it raises the row's open.
         // Enter on the chevron's cell presses the chevron instead, and one an editor took raises nothing.
@@ -235,6 +239,11 @@ export class DataGridDetailEngine {
 
     /** Clamps open detail content to the visible inner width of `.ui-table__scroll` / host and watches size only while open. */
     private syncDetailWidths(grid: HTMLElement): void {
+        if (!grid.isConnected) {
+            this.unwatchSize(grid);
+            return;
+        }
+
         const details = this.ownDescendants(grid, `.${DetailClass}`, RootSelector);
 
         if (details.length === 0) {
@@ -266,6 +275,13 @@ export class DataGridDetailEngine {
                 stopScroll();
                 stopHost?.();
             });
+        }
+    }
+
+    private prune(): void {
+        for (const grid of [...this.sizeWatches.keys()]) {
+            if (!grid.isConnected)
+                this.unwatchSize(grid);
         }
     }
 

@@ -359,3 +359,54 @@ test("an open detail records the narrower visible viewport width of scroll and h
 
     engine.dispose();
 });
+
+test("removing a DataGrid with an open detail row releases its ResizeObserver sizeWatches immediately", () => {
+    const callbacks = new Map<FakeElement, () => void>();
+    let onRemoved: (() => void) | undefined;
+    const first = FakeElement.of(names.tableRowClass).append(FakeElement.of("cell", { role: "gridcell" }));
+    const host = FakeElement.of("", { [names.itemsHost]: "" }).append(first);
+    const scroll = FakeElement.of(names.tableScrollClass).append(host);
+    const grid = FakeElement.of("ui-data-grid", { [names.componentId]: "7", [GridAttributes.expandOnClick]: "" }).append(scroll);
+    const root = new FakeElement().append(grid);
+
+    fakeDocument.body.replaceChildren(root);
+    fakeWindow.listeners.clear();
+    fakeWindow.timers.length = 0;
+
+    let nextId = 0;
+    const engine = new DataGridDetailEngine(real<PluginEngineContext>({
+        root,
+        dom: {
+            ensureId: (element: FakeElement, prefix: string) => (element.id ||= `${prefix}${++nextId}`),
+            invalidate: () => undefined,
+            ownDescendants: (owner: FakeElement, selector: string, boundarySelector: string) => [...owner.querySelectorAll(selector)].filter(element => element.closest(boundarySelector) === owner)
+        },
+        rows: {
+            renderVariant: () => new FakeElement(),
+            isKeyTarget: () => true,
+            cellsOf: (row: FakeElement) => row.children.filter(child => child.getAttribute("role") === "gridcell"),
+            moveCursor: () => undefined
+        },
+        names,
+        states: { isInert: () => false },
+        observeComponents: (_root: unknown, _selector: string, options: { removed?: () => void }) => {
+            onRemoved = options.removed;
+            return null;
+        },
+        observeSize: (element: FakeElement, callback: () => void) => {
+            callbacks.set(element, callback);
+            return () => callbacks.delete(element);
+        }
+    }));
+
+    click(first, 1);
+    assert.notEqual(detailOf(first), null);
+    assert.equal(callbacks.size, 2);
+
+    // Detaching the whole grid while its detail row is still inside it releases both ResizeObservers.
+    grid.remove();
+    onRemoved?.();
+    assert.equal(callbacks.size, 0);
+
+    engine.dispose();
+});

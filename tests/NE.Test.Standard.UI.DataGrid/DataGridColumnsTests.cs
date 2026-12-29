@@ -109,6 +109,69 @@ public sealed class DataGridColumnsTests
         Assert.True(second.Editable);
     }
 
+    [Fact]
+    public void SetDefaultsMergesColumnsChooserSearchPagerAndCellEditOnDataGrid()
+    {
+        DataGridComponent? compiledGrid = null;
+        DataGridDefaultsView.Factory = () =>
+        {
+            DataGridComponent child = new DataGridComponent("grid")
+                .AddColumn("Child Badge", new TextComponent())
+                .AddTextColumn("Name", "Name", sortable: true, editable: true);
+            compiledGrid = child;
+
+            return new NE.Standard.UI.Components.BuiltIns.Layouts.ContainerComponent()
+                .SetDefaults<DataGridComponent>(static grid => grid
+                    .SetColumnChooser()
+                    .SetSearch("Name")
+                    .SetSearchPlaceholder("Find item")
+                    .OnCellEdit(nameof(DataGridDefaultsController.SaveCell))
+                    .AddColumn("Default Tag", new TextComponent()))
+                .AddChild(child);
+        };
+
+        using Microsoft.Extensions.DependencyInjection.ServiceProvider provider = Microsoft.Extensions.DependencyInjection.ServiceCollectionContainerBuilderExtensions.BuildServiceProvider(new Microsoft.Extensions.DependencyInjection.ServiceCollection());
+        NE.Standard.UI.Application.UIApplicationBuilder builder = new();
+        _ = builder.Route<DataGridDefaultsView, DataGridDefaultsController>("/defaults");
+        _ = builder.Build(provider);
+
+        Assert.NotNull(compiledGrid);
+        Assert.Equal(3, compiledGrid.Columns.Count);
+        Assert.Equal("Name", compiledGrid.SearchPath);
+        Assert.True(compiledGrid.ColumnChooser);
+
+        MenuItem[] chooserEntries = [.. Assert.IsType<MenuComponent>(compiledGrid.Regions[DataGridComponent.ColumnsRegionName]).Items!.Cast<MenuItem>()];
+        Assert.Equal(3, chooserEntries.Length);
+
+        DataGridFilterComponent searchFilter = Assert.IsType<DataGridFilterComponent>(compiledGrid.Regions[DataGridComponent.SearchRegionName]);
+        TextInputComponent searchInput = Assert.IsType<TextInputComponent>(Assert.Single(searchFilter.Children));
+        Assert.Equal("Find item", searchInput.Placeholder?.Key);
+
+        IVisualComponent nameEditor = ((ITemplatedComponent)compiledGrid).Templates[$"{UIDataGridColumn.EditTemplatePrefix}:Name"];
+        UIEvent editEvent = Assert.Single(nameEditor.Events, static e => e.Name == DataGridEvents.CellEdit);
+        Assert.Equal(nameof(DataGridDefaultsController.SaveCell), editEvent.Action.Command);
+    }
+
+    private sealed class DataGridDefaultsView : NE.Standard.UI.Authoring.Views.UIViewBase, NE.Standard.UI.Authoring.Views.IUIViewDefinition
+    {
+        public static System.Func<IVisualComponent>? Factory { get; set; }
+
+        public static string ViewKey => "test.datagrid-defaults";
+
+        protected override IVisualComponent CreateContent()
+            => Factory!();
+    }
+
+    private sealed class DataGridDefaultsController : NE.Standard.UI.Controllers.UIControllerBase
+    {
+        [NE.Standard.UI.Primitives.Annotations.UICommand]
+        public void SaveCell(string id, string column)
+        {
+            _ = id;
+            _ = column;
+        }
+    }
+
     private sealed record TypedGridRow(TypedGridMetrics Metrics);
 
     private sealed record TypedGridMetrics(int Score, string Label);

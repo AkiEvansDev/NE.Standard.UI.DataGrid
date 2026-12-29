@@ -268,3 +268,145 @@ test("the built-in search box writes query.search without adding a property term
     assert.deepEqual(afterClear.filters, []);
     assert.equal(counted, 0);
 });
+
+test("search change while DataGrid is inert does not poison data-ui-items-query and flushes once inert lifts", () => {
+    const root = new FakeElement();
+    const grid = FakeElement.of(GridClasses.root);
+    const queryElement = FakeElement.of("", { "data-ui-value-kind": "items-query" });
+    const searchInput = Object.assign(new FakeInput(), { value: "alpha", invariant: "alpha" });
+    const searchFilter = FakeElement.of("", { [GridAttributes.filter]: "", [GridAttributes.filterKind]: "text" });
+    let inert = true;
+    let notifyInert = (): void => undefined;
+    let queryChangeEvents = 0;
+
+    searchInput.attributes.set("data-ui-id", "1");
+    queryElement.addEventListener("change", () => { queryChangeEvents++; });
+
+    fakeDocument.body.replaceChildren(root);
+    root.append(grid.append(
+        queryElement,
+        searchFilter.append(FakeElement.of(GridClasses.filterPart).append(searchInput))
+    ));
+
+    const context = {
+        root,
+        values: { read: (element: FakeElement) => (element.querySelector("input") as NumberField | null)?.invariant ?? null },
+        properties: { set: () => true },
+        badges: { writeCount: () => undefined },
+        numbers: { parseInvariant: readNumber },
+        states: {
+            isInert: () => inert,
+            setDisabled: () => undefined,
+            observeInert: (_root: unknown, _selector: string, handler: () => void) => {
+                notifyInert = handler;
+                return () => undefined;
+            }
+        },
+        names: { componentId: "data-ui-id", itemsQuery: "data-ui-items-query", valueKind: "data-ui-value-kind", itemsQueryKind: "items-query" },
+        dom: {
+            ownDescendants: (owner: FakeElement, selector: string, boundarySelector: string) => [...owner.querySelectorAll(selector)].filter(element => element.closest(boundarySelector) === owner)
+        },
+        observeComponents: () => null
+    };
+
+    new DataGridFilterEngine(real<PluginEngineContext>(context));
+
+    // Blur/change caused by setting `inert` on the band while Loading must not overwrite `data-ui-items-query`.
+    fakeWindow.dispatch(searchInput, new FakeEvent("change"));
+    assert.equal(queryElement.getAttribute("data-ui-items-query"), null);
+    assert.equal(queryChangeEvents, 0);
+
+    // Once Loading lifts, observeInert flushes the pending search value and dispatches `change`.
+    inert = false;
+    notifyInert();
+    assert.equal(queryChangeEvents, 1);
+    assert.equal((JSON.parse(queryElement.getAttribute("data-ui-items-query") ?? "{}") as { search?: string }).search, "alpha");
+});
+
+test("a server query push while inert cancels stale pending search flushes and respects filter-level inert", () => {
+    const root = new FakeElement();
+    const grid = FakeElement.of(GridClasses.root);
+    const queryElement = FakeElement.of("", { "data-ui-value-kind": "items-query" });
+    const searchInput = Object.assign(new FakeInput(), { value: "stale", invariant: "stale" });
+    const searchFilter = FakeElement.of("", { [GridAttributes.filter]: "", [GridAttributes.filterKind]: "text" });
+    const statusInput = Object.assign(new FakeInput(), { value: "Open", invariant: "Open" });
+    const statusFilter = FakeElement.of("", { [GridAttributes.filter]: "Status", [GridAttributes.filterKind]: "enum" });
+    const inertTargets = new Set<FakeElement>([grid]);
+    let notifyInert = (): void => undefined;
+    let notifyGridMutation: ((grids: Iterable<FakeElement>) => void) = () => undefined;
+    let observedSelector = "";
+    let queryChangeEvents = 0;
+
+    searchInput.attributes.set("data-ui-id", "1");
+    statusInput.attributes.set("data-ui-id", "2");
+    queryElement.addEventListener("change", () => { queryChangeEvents++; });
+
+    fakeDocument.body.replaceChildren(root);
+    root.append(grid.append(
+        queryElement,
+        searchFilter.append(FakeElement.of(GridClasses.filterPart).append(searchInput)),
+        statusFilter.append(FakeElement.of(GridClasses.filterPart).append(statusInput))
+    ));
+    fakeDocument.activeElement = searchInput;
+
+    const context = {
+        root,
+        values: { read: (element: FakeElement) => (element.querySelector("input") as NumberField | null)?.invariant ?? null },
+        properties: {
+            set: (element: FakeElement, _name: string, value: unknown) => {
+                const input = element as unknown as NumberField;
+                input.invariant = value === null ? "" : String(value);
+                return true;
+            }
+        },
+        badges: { writeCount: () => undefined },
+        numbers: { parseInvariant: readNumber },
+        states: {
+            isInert: (element: FakeElement) => inertTargets.has(element),
+            setDisabled: () => undefined,
+            observeInert: (_root: unknown, selector: string, handler: () => void) => {
+                observedSelector = selector;
+                notifyInert = handler;
+                return () => undefined;
+            }
+        },
+        names: { componentId: "data-ui-id", itemsQuery: "data-ui-items-query", valueKind: "data-ui-value-kind", itemsQueryKind: "items-query" },
+        dom: {
+            ownDescendants: (owner: FakeElement, selector: string, boundarySelector: string) => [...owner.querySelectorAll(selector)].filter(element => element.closest(boundarySelector) === owner)
+        },
+        observeComponents: (_root: unknown, _selector: unknown, _options: unknown, callback: (grids: Iterable<FakeElement>) => void) => {
+            notifyGridMutation = callback;
+            return null;
+        }
+    };
+
+    new DataGridFilterEngine(real<PluginEngineContext>(context));
+    assert.equal(observedSelector.includes(`[${GridAttributes.filter}]`), true);
+
+    // Search changes while grid is inert, then server pushes a query while still inert.
+    fakeWindow.dispatch(searchInput, new FakeEvent("change"));
+    queryElement.setAttribute("data-ui-items-query", JSON.stringify({ search: "server", filters: [] }));
+    notifyGridMutation([grid]);
+
+    assert.equal(searchInput.invariant, "server");
+
+    // Lifting grid inert must NOT flush the cancelled "stale" text over the server's pushed query.
+    inertTargets.delete(grid);
+    notifyInert();
+    assert.equal(queryChangeEvents, 0);
+    assert.equal((JSON.parse(queryElement.getAttribute("data-ui-items-query") ?? "{}") as { search?: string }).search, "server");
+
+    // Filter-level inert alone defers changes until that filter leaves inert.
+    statusInput.invariant = "Open";
+    inertTargets.add(statusFilter);
+    fakeWindow.dispatch(statusInput, new FakeEvent("change"));
+    notifyInert();
+    assert.equal(queryChangeEvents, 0);
+
+    inertTargets.delete(statusFilter);
+    notifyInert();
+    assert.equal(queryChangeEvents, 1);
+    assert.deepEqual((JSON.parse(queryElement.getAttribute("data-ui-items-query") ?? "{}") as { filters?: FilterTerm[] }).filters, [
+        { itemProperty: "Status", operator: "Equal", value: "Open" }
+    ]);
+});

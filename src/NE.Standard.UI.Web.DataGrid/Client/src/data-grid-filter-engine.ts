@@ -33,6 +33,7 @@ export class DataGridFilterEngine {
     private readonly fieldSelector: string;
     private readonly observer: MutationObserver | null;
     private readonly cleanups: (() => void)[] = [];
+    private readonly pendingInertFilters = new Map<HTMLElement, Set<HTMLElement>>();
 
     // The query text this engine last wrote on each grid; one that differs is the controller's push, written back into the fields.
     private readonly written = new WeakMap<HTMLElement, string | null>();
@@ -72,6 +73,23 @@ export class DataGridFilterEngine {
             if (filter === null || grid === null)
                 return;
 
+            if (this.states.isInert(grid) || this.states.isInert(filter)) {
+                let pending = this.pendingInertFilters.get(grid);
+                if (pending === undefined) {
+                    pending = new Set<HTMLElement>();
+                    this.pendingInertFilters.set(grid, pending);
+                }
+                pending.add(filter);
+                return;
+            }
+
+            const pending = this.pendingInertFilters.get(grid);
+            if (pending !== undefined) {
+                pending.delete(filter);
+                if (pending.size === 0)
+                    this.pendingInertFilters.delete(grid);
+            }
+
             this.writeFilters(grid);
         };
 
@@ -83,6 +101,8 @@ export class DataGridFilterEngine {
                 band.toggleAttribute(ClientNames.searchFocus, domEvent.type === "focusin" || (domEvent instanceof FocusEvent && domEvent.relatedTarget instanceof Node && searchFilter.contains(domEvent.relatedTarget)));
         };
 
+        const stopInert = context.states.observeInert?.(root, `${RootSelector}, ${FilterSelector}`, () => this.flushPendingInertGrids());
+
         root.addEventListener("click", onClick);
         root.addEventListener("change", onChange, true);
         root.addEventListener("focusin", onFocus);
@@ -91,12 +111,46 @@ export class DataGridFilterEngine {
             () => root.removeEventListener("click", onClick),
             () => root.removeEventListener("change", onChange, true),
             () => root.removeEventListener("focusin", onFocus),
-            () => root.removeEventListener("focusout", onFocus)
+            () => root.removeEventListener("focusout", onFocus),
+            () => {
+                if (typeof stopInert === "function")
+                    stopInert();
+            }
         );
+    }
+
+    private flushPendingInertGrids(): void {
+        for (const [grid, filters] of [...this.pendingInertFilters]) {
+            if (!grid.isConnected) {
+                this.pendingInertFilters.delete(grid);
+                continue;
+            }
+
+            if (this.states.isInert(grid))
+                continue;
+
+            let flushedAny = false;
+            for (const filter of [...filters]) {
+                if (!filter.isConnected) {
+                    filters.delete(filter);
+                }
+                else if (!this.states.isInert(filter)) {
+                    filters.delete(filter);
+                    flushedAny = true;
+                }
+            }
+
+            if (filters.size === 0)
+                this.pendingInertFilters.delete(grid);
+
+            if (flushedAny)
+                this.writeFilters(grid);
+        }
     }
 
     public dispose(): void {
         this.observer?.disconnect();
+        this.pendingInertFilters.clear();
 
         for (const cleanup of this.cleanups)
             cleanup();
@@ -106,6 +160,9 @@ export class DataGridFilterEngine {
 
     /** Empties the panel's filters as a push would; the query drops their terms itself, since a select takes its emptied value a moment later. */
     private clearPanel(grid: HTMLElement): void {
+        if (this.states.isInert(grid))
+            return;
+
         const cleared = new Set<HTMLElement>();
 
         for (const filter of this.ownDescendants(grid, FilterSelector, RootSelector)) {
@@ -133,21 +190,28 @@ export class DataGridFilterEngine {
         let search = query.search ?? null;
 
         // Every filter's terms, in column order — the search box (free-text or single-property) and the flyout's panel.
+        const activePropertyFilters: HTMLElement[] = [];
+
         for (const filter of filters) {
             const property = filter.getAttribute(FilterAttribute) ?? "";
+            const filterInert = this.states.isInert(filter);
 
             if (property.length === 0) {
-                search = cleared.has(filter) ? null : this.readSearchOf(filter);
+                if (!filterInert)
+                    search = cleared.has(filter) ? null : this.readSearchOf(filter);
                 continue;
             }
+
+            if (filterInert)
+                continue;
+
+            activePropertyFilters.push(filter);
 
             if (!cleared.has(filter))
                 terms.push(...this.readFilterTermsOf(filter));
         }
 
-        const propertyFilters = filters.filter(filter => (filter.getAttribute(FilterAttribute) ?? "").length > 0);
-
-        writeQuery(grid, this.names, { ...query, search, filters: mergeFilterTerms(query.filters ?? [], propertyFilters.flatMap(fieldsOf), terms, this.readNumber) });
+        writeQuery(grid, this.names, { ...query, search, filters: mergeFilterTerms(query.filters ?? [], activePropertyFilters.flatMap(fieldsOf), terms, this.readNumber) });
         this.written.set(grid, readQueryText(grid, this.names));
         this.syncFiltersCount(grid);
     }
@@ -165,24 +229,26 @@ export class DataGridFilterEngine {
             if (this.written.has(grid) && this.written.get(grid) === text)
                 continue;
 
+            const hadPending = this.pendingInertFilters.delete(grid);
             this.written.set(grid, text);
-            this.fillFields(grid);
+            this.fillFields(grid, hadPending);
         }
     }
 
     /** Every filter's fields made to say what the query holds for them — the controller's push; the field being typed in is left alone. */
-    private fillFields(grid: HTMLElement): void {
+    private fillFields(grid: HTMLElement, overwriteFocusedInert = false): void {
         const query = readQuery(grid, this.names);
         const terms = query.filters ?? [];
 
         for (const filter of this.ownDescendants(grid, FilterSelector, RootSelector)) {
             const property = filter.getAttribute(FilterAttribute) ?? "";
             const kind = filter.getAttribute(FilterKindAttribute) ?? "text";
+            const fieldInert = overwriteFocusedInert || this.states.isInert(grid) || this.states.isInert(filter);
 
             for (const part of filter.querySelectorAll<HTMLElement>(`:scope > ${FilterPartSelector}`)) {
                 const field = part.querySelector(this.fieldSelector);
 
-                if (field === null || field.contains(document.activeElement))
+                if (field === null || (!fieldInert && field.contains(document.activeElement)))
                     continue;
 
                 const value = property.length === 0

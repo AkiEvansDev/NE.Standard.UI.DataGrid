@@ -55,13 +55,13 @@ public abstract partial class DataGridComponent<T> : TableComponent<T>, IPressab
     private static readonly UIComparisonOperator[] DateFilterOperators = [UIComparisonOperator.GreaterOrEqual, UIComparisonOperator.Less, UIComparisonOperator.LessOrEqual];
     private static readonly UIComparisonOperator[] ChoiceFilterOperators = [UIComparisonOperator.Equal];
 
-    // Every editor registers the cell-edit command when it is added, or when the command is named later, whichever comes second.
-    private readonly List<Action<string, KeyValuePair<string, UIActionArgument>[]>> _editorRegistrations = [];
+    // Every editor registers the cell-edit command when it is added, or when the command is named later, whichever comes second;
+    // its Enabled is written from the grid's Editable as the view compiles so the server refuses a forged edit too.
+    private readonly List<EditorEntry> _editors = [];
     private string? _cellEditCommand;
     private KeyValuePair<string, UIActionArgument>[] _cellEditArguments = [];
 
-    // Each editor's Enabled, written from the grid's Editable as the view compiles: the client alone would let a forged edit through.
-    private readonly List<Action<bool?, UIBinding?>> _editorGates = [];
+    private readonly record struct EditorEntry(string ColumnKey, Action<string, KeyValuePair<string, UIActionArgument>[]> Register, Action<bool?, UIBinding?> Gate);
 
     // Built with the grid, so it may be configured before the grid pages; it joins the regions once the grid is windowed and pages.
     private readonly PagerComponent _pager;
@@ -69,10 +69,13 @@ public abstract partial class DataGridComponent<T> : TableComponent<T>, IPressab
     // Built with the grid: the search box is a standard part of every grid, matching all columns unless SetSearch narrows it to one.
     private readonly TextInputComponent _searchField;
     private readonly DataGridFilterComponent _searchFilter;
+    private UIPhrase? _authoredSearchPlaceholder;
 
     /// <summary>Initializes the grid.</summary>
     protected DataGridComponent(string? id = null) : base(id)
     {
+        _ = DeclareOnDemandSlot(DetailTemplateKey);
+        _ = DeclareOnDemandSlot(UIDataGridColumn.EditTemplatePrefix);
         _pager = new PagerComponent().SetTarget(Id);
         _searchField = new TextInputComponent().SetSearch(UIDataGridWords.Search).SetShowFocusEdge(false).SetDebounceMilliseconds(300);
         _searchFilter = new DataGridFilterComponent().SetKind(UIDataGridColumnKind.Text).AddChild(_searchField);
@@ -128,8 +131,8 @@ public abstract partial class DataGridComponent<T> : TableComponent<T>, IPressab
                 bound = Bindings[i];
         }
 
-        for (var i = 0; i < _editorGates.Count; i++)
-            _editorGates[i](Editable, bound);
+        for (var i = 0; i < _editors.Count; i++)
+            _editors[i].Gate(Editable, bound);
     }
 
     /// <inheritdoc/>
@@ -212,6 +215,8 @@ public abstract partial class DataGridComponent<T> : TableComponent<T>, IPressab
 
         if (chooser)
             RefreshChooser();
+        else
+            SetRegion(ColumnsRegionName, null);
 
         return Self;
     }
@@ -379,6 +384,7 @@ public abstract partial class DataGridComponent<T> : TableComponent<T>, IPressab
         if (!UIPhrase.HasWords(text))
             throw new ArgumentException("A placeholder needs words.", nameof(text));
 
+        _authoredSearchPlaceholder = text;
         _ = _searchField.SetPlaceholder(text);
 
         return Self;
@@ -534,8 +540,6 @@ public abstract partial class DataGridComponent<T> : TableComponent<T>, IPressab
             _ = editor.On(DataGridEvents.CellEdit, command, [UIAction.Offered(UIAction.ArgCurrentItemKey(RowArgumentName)), UIAction.Offered(UIAction.Arg(ColumnArgumentName, column.Key)), .. arguments]);
         }
 
-        _editorRegistrations.Add(Register);
-
         if (_cellEditCommand is not null)
             Register(_cellEditCommand, _cellEditArguments);
 
@@ -592,7 +596,7 @@ public abstract partial class DataGridComponent<T> : TableComponent<T>, IPressab
             }
         }
 
-        _editorGates.Add(Gate);
+        _editors.Add(new EditorEntry(column.Key, Register, Gate));
 
         return SetTemplateVariantCore(column.EditTemplateKey, editor);
     }
@@ -869,10 +873,127 @@ public abstract partial class DataGridComponent<T> : TableComponent<T>, IPressab
         _cellEditCommand = command;
         _cellEditArguments = arguments;
 
-        for (var i = 0; i < _editorRegistrations.Count; i++)
-            _editorRegistrations[i](command, arguments);
+        for (var i = 0; i < _editors.Count; i++)
+            _editors[i].Register(command, arguments);
 
         return Self;
+    }
+
+    /// <inheritdoc/>
+    protected override Action? SnapshotAuthoredState()
+    {
+        var ownColumnChooser = ColumnChooser;
+        var ownSearchPath = SearchPath;
+        UIPhrase? ownSearchPlaceholder = _authoredSearchPlaceholder;
+        var ownCellEditCommand = _cellEditCommand;
+        KeyValuePair<string, UIActionArgument>[] ownCellEditArguments = _cellEditArguments;
+        EditorEntry[] ownEditors = _editors.Count > 0 ? [.. _editors] : [];
+        HashSet<string>? ownColumnKeys = null;
+
+        if (Columns.Count > 0)
+        {
+            ownColumnKeys = [with(Columns.Count, StringComparer.Ordinal)];
+
+            for (var i = 0; i < Columns.Count; i++)
+                _ = ownColumnKeys.Add(Columns[i].Key);
+        }
+
+        Action? restorePager = SnapshotChildComponentState(_pager);
+        _ = _pager.SetTarget(Id);
+
+        SetRegion(SearchRegionName, null);
+        SetRegion(ColumnsRegionName, null);
+
+        ColumnChooser = null;
+        SearchPath = null;
+        _authoredSearchPlaceholder = null;
+        _ = _searchField.SetPlaceholder(UIDataGridWords.Search);
+        _ = _searchFilter.SetProperty(null);
+        _cellEditCommand = null;
+        _cellEditArguments = [];
+        _editors.Clear();
+
+        Action? restoreBase = base.SnapshotAuthoredState();
+        SetRegion(SearchRegionName, _searchFilter);
+
+        return () =>
+        {
+            EditorEntry[] inheritedEditors = _editors.Count > 0 ? [.. _editors] : [];
+            var inheritedColumnChooser = ColumnChooser;
+            var inheritedSearchPath = SearchPath;
+            UIPhrase? inheritedSearchPlaceholder = _authoredSearchPlaceholder;
+            var inheritedCellEditCommand = _cellEditCommand;
+            KeyValuePair<string, UIActionArgument>[] inheritedCellEditArguments = _cellEditArguments;
+
+            restoreBase?.Invoke();
+            restorePager?.Invoke();
+
+            ColumnChooser = ownColumnChooser ?? inheritedColumnChooser;
+
+            var effectiveSearchPath = ownSearchPath ?? inheritedSearchPath;
+            SearchPath = effectiveSearchPath;
+            _ = _searchFilter.SetProperty(effectiveSearchPath);
+
+            if (effectiveSearchPath is not null)
+                _ = AddItemReads(effectiveSearchPath);
+
+            SetRegion(SearchRegionName, _searchFilter);
+
+            UIPhrase? effectivePlaceholder = ownSearchPlaceholder ?? inheritedSearchPlaceholder;
+            _authoredSearchPlaceholder = effectivePlaceholder;
+            _ = _searchField.SetPlaceholder(effectivePlaceholder ?? UIDataGridWords.Search);
+
+            var columnsAreContent = IsContent(ColumnsProperty);
+
+            for (var i = 0; i < Columns.Count; i++)
+            {
+                UITableColumn current = Columns[i];
+
+                if (columnsAreContent && !current.IsContent && current.HasCaption && current.Caption is { IsText: true })
+                {
+                    base.ReplaceColumn(i, current with { IsContent = true });
+                    current = Columns[i];
+                }
+
+                ReadsColumn(current);
+
+                if (current is UIDataGridColumn typed)
+                {
+                    if (!typed.Filterable)
+                        SetRegion(typed.FilterRegionName, null);
+                    else if (columnsAreContent && TryGetRegion(typed.FilterRegionName, out IVisualComponent? region) && region is DataGridFilterComponent filter)
+                        _ = filter.AsContent(DataGridFilterComponent.TitleProperty);
+
+                    if (!typed.Editable)
+                        _ = RemoveTemplateVariantCore(typed.EditTemplateKey);
+                }
+            }
+
+            _editors.Clear();
+
+            for (var i = 0; i < inheritedEditors.Length; i++)
+            {
+                if (ownColumnKeys is null || !ownColumnKeys.Contains(inheritedEditors[i].ColumnKey))
+                    _editors.Add(inheritedEditors[i]);
+            }
+
+            for (var i = 0; i < ownEditors.Length; i++)
+                _editors.Add(ownEditors[i]);
+
+            _cellEditCommand = ownCellEditCommand ?? inheritedCellEditCommand;
+            _cellEditArguments = ownCellEditCommand is not null ? ownCellEditArguments : inheritedCellEditArguments;
+
+            if (_cellEditCommand is not null)
+            {
+                for (var i = 0; i < _editors.Count; i++)
+                    _editors[i].Register(_cellEditCommand, _cellEditArguments);
+            }
+
+            if (ColumnChooser == true)
+                RefreshChooser();
+            else
+                SetRegion(ColumnsRegionName, null);
+        };
     }
 
     /// <summary>
